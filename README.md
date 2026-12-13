@@ -6,7 +6,8 @@ präsentiert und liest vor – und deckt danach per Farbcode auf, von welchem Ge
 
 ## Ablauf
 
-1. **iPad (liegt auf dem Tisch):** `leiter.html` → „Neues Spiel starten“ → Spielerzahl einstellen.
+1. **iPad (liegt auf dem Tisch):** `leiter.html` → Punkte wählen (**Spielbrett** = Standard, oder **App**)
+   → „Neues Spiel starten“ → Spielerzahl einstellen. Die Punkte-Wahl lässt sich in der QR-Ansicht ändern.
    Jeder Spieler bekommt für das ganze Spiel einen eigenen QR-Code in einer festen Farbe.
 2. **Chef-Rolle rotiert:** Pro Runde ist eine Farbe Chef (Start: Rot, dann Blau, Grün …).
    Der Chef nimmt das iPad, liest die Frage von der Karte selbst vor und hinterlegt dort verdeckt
@@ -20,15 +21,19 @@ präsentiert und liest vor – und deckt danach per Farbcode auf, von welchem Ge
    (Fehlt jemand, geht es auch per Knopf „Jetzt mischen“.)
 6. **Präsentieren:** Antworten erscheinen zufällig nacheinander mit Buchstaben A, B, C …
    und werden vorgelesen.
-7. **Tipp-Runde (Spielweise „Tippen & Punkte“):** Jedes Handy tippt, welche Antwort die echte ist
-   (eigene gesperrt). Das iPad zeigt nur, wer schon getippt hat; sind alle durch, wird aufgedeckt.
-8. **Aufdecken:** Antwort für Antwort „Wer war's?“ → Farbe des Geräts, wer darauf getippt hat, Punkte.
-9. **Punktestand:** pro Farbe, auch auf jedem Handy („🏆 Deine Punkte“).
+7. **Tippen:**
+   - *Punkte auf dem Spielbrett:* iPad zeigt „Jetzt auf dem Spielbrett tippen!“ mit allen Antworten;
+     getippt wird mit den Steinen am Tisch, dann „Auflösen“.
+   - *Punkte in der App:* jedes Handy tippt (eigene Antwort gesperrt), das iPad zeigt nur, wer schon
+     getippt hat; sind alle durch, wird automatisch aufgedeckt.
+8. **Aufdecken:** Antwort für Antwort „Wer war's?“ → Farbe des Geräts (im App-Modus zusätzlich: wer
+   darauf getippt hat und die Punkte).
+9. **Punktestand (nur App-Modus):** pro Farbe, auch auf jedem Handy („🏆 Deine Punkte“).
 10. **Neue Runde:** Antworten weg, Punkte bleiben, nächster Chef.
 
-Alternative Spielweise „Sofort aufdecken, ohne Punkte“: nach jeder Antwort direkt „Wer war's?“.
+Alternativ „Sofort nach jeder Antwort“ aufdecken: direkt „Wer war's?“ nach jeder Antwort, ohne Tipp-Runde.
 
-### Punkte (wie im Original)
+### Punkte in der App (wie im Original)
 - richtig getippt: **+3**
 - pro Spieler, der auf deine erfundene Antwort reinfällt: **+2**
 - selbst die echte Antwort geschrieben: **+3**

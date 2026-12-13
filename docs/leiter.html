@@ -159,6 +159,15 @@
     <div style="font-size:44px;font-weight:800">Nobody-Zettel</div>
     <div class="sub">Spielleiter-Gerät</div>
     <div style="height:36px"></div>
+    <div class="panel" style="margin-top:0;width:min(560px,100%)">
+      <div class="step"><b>Punkte zählen</b></div>
+      <div class="seg pointsSeg" id="pointsStart">
+        <button data-p="board">Auf dem Spielbrett</button>
+        <button data-p="app">In der App (Tippen am Handy)</button>
+      </div>
+      <div class="step" id="pointsHint"></div>
+    </div>
+    <div style="height:26px"></div>
     <button class="main" id="newRoom" style="font-size:30px;padding:24px 48px">Neues Spiel starten</button>
     <div class="err" id="startErr"></div>
   </main>
@@ -193,10 +202,10 @@
       </div>
       <div id="solSet" class="solSet hidden"><span>✓ Original-Antwort ist hinterlegt (verdeckt)</span>
         <button id="solEdit">Ändern</button></div>
-      <div class="step"><b>3.</b> Spielweise</div>
+      <div class="step"><b>3.</b> Aufdecken</div>
       <div class="seg" id="mode">
-        <button data-m="tips">Tippen &amp; Punkte (wie im Original)</button>
-        <button data-m="each">Sofort aufdecken, ohne Punkte</button>
+        <button data-m="tips">Erst alle vorlesen, tippen, dann aufdecken</button>
+        <button data-m="each">Sofort nach jeder Antwort</button>
       </div>
     </div>
     <div class="err" id="lobbyErr"></div>
@@ -213,7 +222,7 @@
 
   <!-- 3. Tipp-Runde -->
   <main id="tipping" class="hidden">
-    <div class="title">Jetzt tippen! Welche Antwort ist richtig?</div>
+    <div class="title" id="tipTitle">Jetzt tippen! Welche Antwort ist richtig?</div>
     <div id="tipCount"></div>
     <div id="tipOpts"></div>
     <div style="height:22px;flex:none"></div>
@@ -288,6 +297,12 @@
       <div class="code">Code<b id="codeBig"></b></div>
       <div class="stepper">Spieler
         <button id="minus" aria-label="weniger Spieler">−</button><b id="nPlayers"></b><button id="plus" aria-label="mehr Spieler">+</button>
+      </div>
+      <div class="stepper">Punkte
+        <div class="seg pointsSeg" id="pointsOv" style="min-width:330px">
+          <button data-p="board">Spielbrett</button>
+          <button data-p="app">App</button>
+        </div>
       </div>
       <div style="flex:1"></div>
       <button class="main" id="closeQr">Fertig</button>
@@ -431,7 +446,7 @@
     const crown = chef != null
       ? `<span class="st crown" id="crownChip" style="border-color:${COLORS[chef].hex};color:#fff">👑 ${COLORS[chef].name}</span>` : '';
     let chips;
-    if (tipsOpen || phase === 'tipping') {
+    if (tipsOpen) {
       chips = expected().map(c => {
         const ok = tipped.includes(c), col = COLORS[c];
         return ok ? `<span class="st" style="background:${col.hex};border-color:${col.hex};color:${ON_COLOR(c)}">${col.name} ✓ getippt</span>`
@@ -522,6 +537,24 @@
     startCountdown('Alle haben getippt!', 'Gleich wird aufgedeckt …', closeTips, () => { autoTipBlockedFor = key; });
   }
 
+  // ===================== Punkte: Spielbrett oder App =====================
+  let startPoints = localStorage.getItem('nobody-zettel-punkte') === 'app' ? 'app' : 'board';
+  function renderPoints() {
+    const p = game ? (game.points ? 'app' : 'board') : startPoints;
+    document.querySelectorAll('.pointsSeg button').forEach(b => b.classList.toggle('on', b.dataset.p === p));
+    $('pointsHint').textContent = p === 'app'
+      ? 'Alle tippen auf ihren Handys, die App rechnet: richtig +3, pro Reingefallenem +2.'
+      : 'Ihr tippt mit den Steinen auf dem Spielbrett. Die App mischt, liest vor und deckt auf – ohne Punkte.';
+    $('scoreBtn').classList.toggle('hidden', !(game && game.points));
+  }
+  $('pointsStart').querySelectorAll('button').forEach(b => b.onclick = () => {
+    startPoints = b.dataset.p; localStorage.setItem('nobody-zettel-punkte', startPoints); renderPoints();
+  });
+  $('pointsOv').querySelectorAll('button').forEach(b => b.onclick = () => {
+    if (locked) { alert('Während einer laufenden Runde lässt sich das nicht umstellen.'); return; }
+    game.points = b.dataset.p === 'app'; saveGame(); renderPoints();
+  });
+
   // ===================== Original-Antwort, Spielweise =====================
   function renderSolution() {
     const has = !!(game && game.solution);
@@ -595,7 +628,7 @@
     const it = items[k], tp = tippersOf(k);
     let s = it.colors.length ? 'Das war ' + names(it.colors) + '.' : '';
     if (it.sol) s += ' Das ist die richtige Antwort!';
-    if (phase === 'reveal') {
+    if (phase === 'reveal' && game.points) {
       if (it.sol) s += tp.length ? ` Richtig getippt haben ${names(tp)}.` : ' Niemand hat richtig getippt.';
       else if (tp.length) s += ` Reingefallen ${tp.length === 1 ? 'ist' : 'sind'} ${names(tp)}.`;
     }
@@ -610,34 +643,36 @@
     $('pos').textContent = (phase === 'reveal' ? 'Auflösung · ' : '') + `Antwort ${i + 1} von ${items.length}`;
     $('card').textContent = it.t; $('card').scrollTop = 0;
     $('who').innerHTML = revealed ? whoHtml(it) : '';
-    $('tippers').innerHTML = revealed && phase === 'reveal' ? tippersHtml(i) : '';
+    $('tippers').innerHTML = revealed && phase === 'reveal' && game.points ? tippersHtml(i) : '';
     $('prev').disabled = i === 0;
     let label;
-    if (phase === 'read' && withTips) label = last ? 'Tipp-Runde starten' : 'Nächste Antwort ›';
+    if (phase === 'read' && withTips) label = last ? (game.points ? 'Tipp-Runde starten' : 'Zum Tippen aufs Spielbrett') : 'Nächste Antwort ›';
     else if (!revealed) label = 'Wer war\'s?';
     else if (!last) label = 'Nächste Antwort ›';
-    else label = phase === 'reveal' ? 'Zum Punktestand' : 'Alle Antworten ansehen';
+    else label = endLabel();
     $('next').textContent = label;
     if (phase === 'read' && synth && $('auto').checked) speak(`Antwort ${L(i)}: ${it.t}`);
   }
 
+  const endLabel = () => phase === 'reveal' && game.points ? 'Zum Punktestand' : 'Alle Antworten ansehen';
   $('next').onclick = () => {
     const last = i === items.length - 1, withTips = game.mode === 'tips';
     if (phase === 'read' && withTips) { if (!last) { i++; show(); } else openTips(); return; }
     if (!shown.has(i)) {
       shown.add(i); $('who').innerHTML = whoHtml(items[i]);
-      if (phase === 'reveal') $('tippers').innerHTML = tippersHtml(i);
+      if (phase === 'reveal' && game.points) $('tippers').innerHTML = tippersHtml(i);
       if (synth && $('auto').checked) speak(revealSpeech(i));
-      $('next').textContent = !last ? 'Nächste Antwort ›' : phase === 'reveal' ? 'Zum Punktestand' : 'Alle Antworten ansehen';
+      $('next').textContent = !last ? 'Nächste Antwort ›' : endLabel();
       return;
     }
     if (!last) { i++; show(); return; }
-    if (phase === 'reveal') showScores(true); else showList();
+    if (phase === 'reveal' && game.points) showScores(true); else showList();
   };
   $('prev').onclick = () => { if (i > 0) { i--; show(); } };
 
   // ===================== Tipp-Runde =====================
   async function openTips() {
+    if (!game.points) { showTipping(); return; }      // Spielbrett: nur Liste zeigen, Tipps am Tisch
     const options = items.map((it, k) => ({ l: L(k), t: it.t, own: it.colors }));
     try {
       if (!tipsOpen) await rpc('nobody_open_tips', { p_code: game.code, p_key: game.key, p_options: options });
@@ -656,11 +691,14 @@
       $('tipOpts').appendChild(row);
     });
     $('tipErr').textContent = '';
+    $('tipTitle').textContent = game.points ? 'Jetzt tippen! Welche Antwort ist richtig?' : 'Jetzt auf dem Spielbrett tippen!';
+    $('tipCount').classList.toggle('hidden', !game.points);
     renderStatus();
-    if (synth && $('auto').checked) speak('Jetzt tippen! Welche Antwort ist die richtige?');
+    if (synth && $('auto').checked) speak(game.points ? 'Jetzt tippen! Welche Antwort ist die richtige?' : 'Jetzt auf dem Spielbrett tippen!');
   }
   $('tipBack').onclick = () => present('read', 0);
   $('tipClose').onclick = () => {
+    if (!game.points) { tips = []; saveLast(); present('reveal', 0); return; }
     const missing = expected().filter(c => !tipped.includes(c));
     if (missing.length && !confirm(`${names(missing)} ${missing.length === 1 ? 'hat' : 'haben'} noch nicht getippt. Trotzdem auflösen?`)) return;
     closeTips();
@@ -747,7 +785,7 @@
     });
   }
   $('toReveal').onclick = showList;
-  $('revealBack').onclick = () => (scoredRound === itemsRound && itemsRound === roundNo && game.mode === 'tips') ? showScores(false) : showLobby();
+  $('revealBack').onclick = () => (game.points && scoredRound === itemsRound && itemsRound === roundNo) ? showScores(false) : showLobby();
 
   function showLobby() {
     stopSpeaking();
@@ -759,12 +797,14 @@
   // ===================== Spiel / Runde =====================
   function showStart(msg) {
     clearInterval(timer); game = null; localStorage.removeItem(STORE); localStorage.removeItem(LAST);
-    hide('head', 'overlay', 'qrOne', 'count3', 'chefDlg', ...MAIN); unhide('start');
+    hide('head', 'overlay', 'qrOne', 'count3', 'chefDlg', ...MAIN); unhide('start'); renderPoints();
     $('startErr').textContent = msg || '';
   }
   function enterGame(showQr) {
     game.players = game.players || 6;
     if (game.mode !== 'each') game.mode = 'tips';
+    if (game.points === undefined) game.points = true;   // Spiele von vor dieser Einstellung
+    renderPoints();
     $('codeTxt').textContent = game.code; $('codeBig').textContent = game.code;
     const last = JSON.parse(localStorage.getItem(LAST) || 'null');
     if (last && last.code === game.code && Array.isArray(last.items) && last.items[0] && last.items[0].colors) {
@@ -779,7 +819,7 @@
     $('newRoom').disabled = true; $('startErr').textContent = '';
     try {
       const r = await rpc('nobody_create_room');
-      game = { code: r.code, key: r.key, players: 6, mode: 'tips', solution: '' };
+      game = { code: r.code, key: r.key, players: 6, mode: 'tips', solution: '', points: startPoints === 'app' };
       saveGame(); localStorage.removeItem(LAST);
       items = []; tips = []; roundPts = {}; itemsRound = null; ready = []; tipped = []; locked = false; scores = {}; scoredRound = 0;
       await rpc('nobody_set_chef', { p_code: r.code, p_key: r.key, p_chef: 0 });
@@ -790,7 +830,7 @@
   };
 
   $('reset').onclick = () => {
-    const unscored = game.mode === 'tips' && itemsRound === roundNo && tips.length && scoredRound < roundNo;
+    const unscored = game.points && game.mode === 'tips' && itemsRound === roundNo && tips.length && scoredRound < roundNo;
     chefDialog('Neue Runde – wer ist Chef?',
       (unscored ? 'Achtung: Die Punkte dieser Runde sind noch nicht verbucht (erst bis zum Punktestand durchklicken). ' : '') +
       'Die Antworten werden gelöscht, alle Handys springen um. Vorausgewählt ist der nächste in der Reihe.',
