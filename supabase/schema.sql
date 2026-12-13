@@ -1,6 +1,7 @@
 -- Nobody-Zettel: eigenes Schema, getrennt von allem anderen im Projekt.
 -- Die Tabellen sind über die API NICHT erreichbar (Schema nicht freigegeben,
 -- keine Rechte für anon/authenticated). Zugriff nur über die nobody_*-Funktionen.
+-- Gesamtstand; eingespielt als Migrationen nobody_zettel_init, _farben, _runden_status.
 
 create schema if not exists nobody;
 revoke all on schema nobody from public, anon, authenticated;
@@ -9,6 +10,7 @@ create table if not exists nobody.rooms (
   code        text primary key,
   host_hash   text not null,
   round       int  not null default 1,
+  locked      boolean not null default false,   -- true, sobald gemischt wurde
   created_at  timestamptz not null default now()
 );
 
@@ -17,10 +19,11 @@ create table if not exists nobody.notes (
   room        text not null references nobody.rooms(code) on delete cascade,
   round       int  not null,
   body        text not null check (char_length(body) between 1 and 600),
-  color       smallint check (color between 0 and 11),   -- Farbe des QR-Codes (0–11), null = ohne
+  color       smallint check (color between 0 and 11),   -- Farbe des Geräts (QR-Code)
   created_at  timestamptz not null default now()
 );
 create index if not exists notes_room_round on nobody.notes(room, round);
+create unique index if not exists notes_one_per_color on nobody.notes(room, round, color);
 
 alter table nobody.rooms enable row level security;
 alter table nobody.notes enable row level security;
@@ -71,46 +74,59 @@ language sql security definer set search_path = '' stable as $$
   select exists (select 1 from nobody.rooms where code = upper(p_code));
 $$;
 
--- Spieler: Zettel abschicken (mit Farbe des QR-Codes)
+-- Spieler: Antwort abgeben oder ersetzen (eine pro Farbe und Runde, nur solange nicht gemischt)
 create or replace function public.nobody_send(p_code text, p_text text, p_color int default null)
 returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare r nobody.rooms; v_text text := left(btrim(coalesce(p_text, '')), 600);
 begin
   if v_text = '' then raise exception 'Leer'; end if;
-  if p_color is not null and (p_color < 0 or p_color > 11) then raise exception 'Farbe ungültig'; end if;
+  if p_color is null or p_color < 0 or p_color > 11 then raise exception 'Farbe fehlt'; end if;
   select * into r from nobody.rooms where code = upper(p_code);
   if not found then raise exception 'Raum nicht gefunden'; end if;
-  if (select count(*) from nobody.notes where room = r.code) >= 300 then
-    raise exception 'Raum voll';
-  end if;
-  insert into nobody.notes(room, round, body, color) values (r.code, r.round, v_text, p_color);
+  if r.locked then raise exception 'Runde läuft'; end if;
+  insert into nobody.notes(room, round, body, color) values (r.code, r.round, v_text, p_color)
+  on conflict (room, round, color) do update set body = excluded.body, created_at = now();
   return true;
 end $$;
 
--- Leiter: Anzahl der Zettel dieser Runde
+-- Spieler: Stand der eigenen Farbe (ohne Text)
+create or replace function public.nobody_player_state(p_code text, p_color int)
+returns json
+language plpgsql security definer set search_path = '' stable as $$
+declare r nobody.rooms;
+begin
+  select * into r from nobody.rooms where code = upper(p_code);
+  if not found then return json_build_object('exists', false); end if;
+  return json_build_object('exists', true, 'round', r.round, 'locked', r.locked,
+    'done', exists (select 1 from nobody.notes where room = r.code and round = r.round and color = p_color));
+end $$;
+
+-- Leiter: wer ist fertig (nur Farben, keine Texte)
 create or replace function public.nobody_status(p_code text, p_key text)
 returns json
 language plpgsql security definer set search_path = '' as $$
 declare r nobody.rooms;
 begin
   r := nobody.check_host(p_code, p_key);
-  return json_build_object('round', r.round,
-    'count', (select count(*) from nobody.notes where room = r.code and round = r.round));
+  return json_build_object('round', r.round, 'locked', r.locked,
+    'ready', coalesce((select json_agg(color order by color) from nobody.notes
+                        where room = r.code and round = r.round), '[]'::json));
 end $$;
 
--- Leiter: gemischte Zettel holen, jeweils {t: Text, c: Farbe}
+-- Leiter: mischen und Runde sperren, jeweils {t: Text, c: Farbe}
 create or replace function public.nobody_shuffle(p_code text, p_key text)
 returns json
 language plpgsql security definer set search_path = '' as $$
 declare r nobody.rooms;
 begin
   r := nobody.check_host(p_code, p_key);
+  update nobody.rooms set locked = true where code = r.code;
   return coalesce((select json_agg(json_build_object('t', body, 'c', color) order by random())
                      from nobody.notes where room = r.code and round = r.round), '[]'::json);
 end $$;
 
--- Leiter: neue Runde, alle Zettel löschen
+-- Leiter: neue Runde, alle Antworten löschen, Sperre aufheben
 create or replace function public.nobody_reset(p_code text, p_key text)
 returns int
 language plpgsql security definer set search_path = '' as $$
@@ -118,20 +134,22 @@ declare r nobody.rooms;
 begin
   r := nobody.check_host(p_code, p_key);
   delete from nobody.notes where room = r.code;
-  update nobody.rooms set round = round + 1 where code = r.code returning round into r.round;
+  update nobody.rooms set round = round + 1, locked = false where code = r.code returning round into r.round;
   return r.round;
 end $$;
 
 -- Rechte: nur die nobody_*-Funktionen sind öffentlich aufrufbar
-revoke all on function public.nobody_create_room()            from public;
-revoke all on function public.nobody_room_exists(text)        from public;
+revoke all on function public.nobody_create_room()                 from public;
+revoke all on function public.nobody_room_exists(text)             from public;
 revoke all on function public.nobody_send(text, text, int)         from public;
-revoke all on function public.nobody_status(text, text)       from public;
-revoke all on function public.nobody_shuffle(text, text)      from public;
-revoke all on function public.nobody_reset(text, text)        from public;
-grant execute on function public.nobody_create_room()         to anon, authenticated;
-grant execute on function public.nobody_room_exists(text)     to anon, authenticated;
+revoke all on function public.nobody_player_state(text, int)       from public;
+revoke all on function public.nobody_status(text, text)            from public;
+revoke all on function public.nobody_shuffle(text, text)           from public;
+revoke all on function public.nobody_reset(text, text)             from public;
+grant execute on function public.nobody_create_room()              to anon, authenticated;
+grant execute on function public.nobody_room_exists(text)          to anon, authenticated;
 grant execute on function public.nobody_send(text, text, int)      to anon, authenticated;
-grant execute on function public.nobody_status(text, text)    to anon, authenticated;
-grant execute on function public.nobody_shuffle(text, text)   to anon, authenticated;
-grant execute on function public.nobody_reset(text, text)     to anon, authenticated;
+grant execute on function public.nobody_player_state(text, int)    to anon, authenticated;
+grant execute on function public.nobody_status(text, text)         to anon, authenticated;
+grant execute on function public.nobody_shuffle(text, text)        to anon, authenticated;
+grant execute on function public.nobody_reset(text, text)          to anon, authenticated;

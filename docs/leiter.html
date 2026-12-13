@@ -11,11 +11,10 @@
   html, body { margin: 0; height: 100%; }
   body { font: 20px/1.4 -apple-system, system-ui, sans-serif; background: #15161a; color: #f2f2f2;
          display: flex; flex-direction: column; }
-  header { display: flex; align-items: center; gap: 16px; padding: max(14px, env(safe-area-inset-top)) 22px 14px;
+  header { display: flex; align-items: center; gap: 14px; padding: max(12px, env(safe-area-inset-top)) 18px 12px;
            border-bottom: 1px solid #2a2b31; }
-  header .grow { flex: 1; }
-  .code { font-size: 15px; color: #a8a8b0; }
-  .code b { color: #f5c542; font-size: 30px; letter-spacing: 4px; margin-left: 6px; }
+  .code { font-size: 14px; color: #a8a8b0; white-space: nowrap; }
+  .code b { color: #f5c542; font-size: 26px; letter-spacing: 3px; margin-left: 4px; }
   button { font: inherit; font-weight: 700; padding: 14px 22px; border: 0; border-radius: 12px;
            background: #2c2d35; color: #f2f2f2; }
   button.main { background: #f5c542; color: #15161a; }
@@ -23,28 +22,74 @@
   button:disabled { opacity: .35; }
   main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
          padding: 24px 40px; text-align: center; min-height: 0; }
-  .big { font-size: 120px; font-weight: 800; line-height: 1; color: #f5c542; }
-  .sub { color: #a8a8b0; font-size: 24px; margin-top: 10px; }
-  .row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
-  #card { font-size: clamp(30px, 5.2vw, 64px); font-weight: 600; line-height: 1.3; max-width: 100%;
-          overflow-wrap: anywhere; white-space: pre-wrap; overflow: auto; -webkit-user-select: text; user-select: text; }
-  #pos { color: #a8a8b0; font-size: 22px; margin-bottom: 22px; }
-  nav { display: flex; gap: 14px; padding: 16px 22px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid #2a2b31; }
-  nav button { flex: 1; font-size: 26px; padding: 22px; }
-  #late { display: none; color: #f5c542; font-size: 16px; }
+  .sub { color: #a8a8b0; font-size: 22px; margin-top: 8px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; align-items: center; }
   .hidden { display: none !important; }
-  .err { color: #ff9b9b; margin-top: 18px; }
+  .err { color: #ff9b9b; margin-top: 14px; }
 
-  /* QR-Knopf im Kopf: farbige Punkte */
-  #qrBtn { display: flex; align-items: center; gap: 10px; padding: 10px 16px; font-size: 16px; }
-  #qrBtn .dots { display: grid; grid-template-columns: repeat(3, 10px); gap: 3px; }
-  #qrBtn .dots i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+  /* Fertig-Anzeige oben */
+  #status { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+  .st { border-radius: 999px; padding: 5px 12px; font-size: 15px; font-weight: 700; border: 2px solid;
+        background: transparent; white-space: nowrap; }
+  .st.wait { opacity: .55; }
+  #qrBtn { display: flex; align-items: center; gap: 8px; padding: 10px 14px; font-size: 15px; }
+  #qrBtn .dots { display: grid; grid-template-columns: repeat(3, 9px); gap: 3px; }
+  #qrBtn .dots i { width: 9px; height: 9px; border-radius: 50%; display: block; }
+
+  /* Warten */
+  .bigNum { font-size: 110px; font-weight: 800; line-height: 1; color: #f5c542; }
+  .bigNum small { font-size: 50px; color: #6b6b75; }
+  .panel { background: #1f2026; border-radius: 16px; padding: 16px 20px; margin-top: 26px; width: min(640px, 100%);
+           display: flex; flex-direction: column; gap: 12px; align-items: stretch; text-align: left; }
+  .panel label { font-size: 16px; color: #a8a8b0; }
+  .seg { display: flex; background: #15161a; border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button { flex: 1; padding: 10px; font-size: 16px; background: transparent; color: #a8a8b0; }
+  .seg button.on { background: #2f3b5c; color: #fff; }
+  #solIn { width: 100%; font: inherit; font-size: 18px; padding: 12px; border-radius: 10px; border: 1px solid #3a3b44;
+           background: #15161a; color: #fff; resize: none; -webkit-user-select: text; user-select: text; }
+  .solSet { display: flex; align-items: center; gap: 10px; font-size: 17px; color: #8be3a9; }
+  .solSet span { flex: 1; }
+  .solSet button { padding: 8px 14px; font-size: 15px; }
+
+  /* Countdown */
+  #count3 { position: fixed; inset: 0; background: rgba(10,10,12,.94); z-index: 15; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; gap: 18px; }
+  #count3 .n { font-size: 160px; font-weight: 900; color: #f5c542; line-height: 1; }
+
+  /* Präsentieren */
+  #letter { display: inline-flex; align-items: center; justify-content: center; width: 70px; height: 70px;
+            border-radius: 50%; background: #2c2d35; font-size: 38px; font-weight: 900; color: #f5c542; }
+  #pos { color: #a8a8b0; font-size: 18px; margin: 10px 0 18px; }
+  #card { font-size: clamp(30px, 5vw, 60px); font-weight: 600; line-height: 1.3; max-width: 100%;
+          overflow-wrap: anywhere; white-space: pre-wrap; overflow: auto; -webkit-user-select: text; user-select: text; }
+  #who { margin-top: 26px; display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; min-height: 76px; }
+  .whoChip { border-radius: 16px; padding: 14px 30px; font-size: 34px; font-weight: 900; letter-spacing: 1px;
+             animation: pop .35s ease-out; }
+  .whoChip small { display: block; font-size: 14px; font-weight: 700; letter-spacing: 0; opacity: .8; }
+  .whoChip.sol { background: #1d3b2a; color: #8be3a9; border: 3px solid #8be3a9; }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  nav { display: flex; gap: 14px; padding: 14px 18px max(14px, env(safe-area-inset-bottom)); border-top: 1px solid #2a2b31; }
+  nav button { flex: 1; font-size: 24px; padding: 20px; }
+  nav button.main { flex: 2; }
+
+  /* Übersicht am Ende */
+  #reveal { justify-content: flex-start; overflow: auto; padding-top: 26px; }
+  #revealCover { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #revealList { width: min(920px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: left; }
+  .rv { display: flex; align-items: stretch; border-radius: 14px; overflow: hidden; background: #1f2026; }
+  .rv .let { width: 56px; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 900;
+             color: #f5c542; background: #26272e; flex: none; }
+  .rv .txt { padding: 14px 18px; font-size: 21px; overflow-wrap: anywhere; white-space: pre-wrap; flex: 1;
+             -webkit-user-select: text; user-select: text; }
+  .rv .tags { display: flex; flex-direction: column; gap: 4px; padding: 8px; justify-content: center; flex: none; }
+  .rv .tags span { border-radius: 10px; padding: 6px 12px; font-size: 16px; font-weight: 800; text-align: center; }
+  .rv.sol { outline: 3px solid #8be3a9; }
 
   /* QR-Übersicht */
   #overlay { position: fixed; inset: 0; background: #0e0e11; display: flex; flex-direction: column;
              padding: max(16px, env(safe-area-inset-top)) 20px 16px; gap: 14px; z-index: 10; overflow: auto; }
   .ovTop { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .ovTop .code b { font-size: 36px; }
+  .ovTop .code b { font-size: 34px; }
   .stepper { display: flex; align-items: center; gap: 10px; color: #c8c8d0; font-size: 17px; }
   .stepper button { width: 48px; height: 48px; padding: 0; font-size: 26px; }
   .stepper b { min-width: 30px; text-align: center; font-size: 24px; color: #fff; }
@@ -53,89 +98,91 @@
             gap: 4px; font-weight: 800; cursor: pointer; }
   .qrCard .qr { background: #fff; padding: 8px; border-radius: 10px; width: 100%; aspect-ratio: 1; }
   .qrCard .qr svg { width: 100%; height: 100%; display: block; }
-  .qrCard span { font-size: 20px; letter-spacing: .5px; }
+  .qrCard span { font-size: 20px; }
   .hint { color: #8a8a94; font-size: 15px; text-align: center; }
-
-  /* Ein Code groß (zum Herumreichen) */
   #qrOne { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
            justify-content: center; gap: 18px; padding: 24px; }
   #qrOne .qr { background: #fff; padding: 18px; border-radius: 20px; width: min(80vw, 62vh); aspect-ratio: 1; }
   #qrOne .qr svg { width: 100%; height: 100%; display: block; }
   #qrOne .name { font-size: 56px; font-weight: 900; }
 
-  /* Auflösung */
-  #reveal { justify-content: flex-start; overflow: auto; padding-top: 30px; }
-  #revealCover { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-  #revealList { width: min(900px, 100%); display: flex; flex-direction: column; gap: 12px; text-align: left; }
-  .rv { display: flex; align-items: stretch; gap: 0; border-radius: 14px; overflow: hidden; background: #1f2026; }
-  .rv .chip { min-width: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center;
-              font-weight: 800; font-size: 20px; padding: 12px; }
-  .rv .chip small { font-size: 13px; font-weight: 600; opacity: .8; }
-  .rv .txt { padding: 14px 18px; font-size: 22px; overflow-wrap: anywhere; white-space: pre-wrap; flex: 1;
-             -webkit-user-select: text; user-select: text; }
-  #tally { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 18px; }
-  #tally span { border-radius: 999px; padding: 6px 14px; font-size: 16px; font-weight: 700; }
-
+  /* Vorlesen */
   #speech { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px;
-            padding: 12px 22px; border-top: 1px solid #2a2b31; font-size: 17px; }
-  #speak { font-size: 22px; padding: 14px 28px; background: #2f3b5c; color: #cfe0ff; min-width: 190px; }
+            padding: 10px 18px; border-top: 1px solid #2a2b31; font-size: 16px; }
+  #speak { font-size: 20px; padding: 12px 24px; background: #2f3b5c; color: #cfe0ff; min-width: 170px; }
   #speak.on { background: #c9d9ff; color: #15161a; }
   #speech label { display: flex; align-items: center; gap: 8px; color: #c8c8d0; }
   #speech input[type=checkbox] { width: 24px; height: 24px; accent-color: #f5c542; }
-  #speech select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid #3a3b44;
-                   background: #1f2026; color: #f2f2f2; max-width: 240px; }
+  #speech select { font: inherit; font-size: 15px; padding: 9px; border-radius: 10px; border: 1px solid #3a3b44;
+                   background: #1f2026; color: #f2f2f2; max-width: 220px; }
 </style>
 </head>
 <body>
   <!-- Startbildschirm ohne Raum -->
   <main id="start">
     <div style="font-size:44px;font-weight:800">Nobody-Zettel</div>
-    <div class="sub">Zugleiter-Ansicht fürs iPad</div>
+    <div class="sub">Spielleiter-Gerät</div>
     <div style="height:36px"></div>
     <button class="main" id="newRoom" style="font-size:30px;padding:24px 48px">Neues Spiel starten</button>
     <div class="err" id="startErr"></div>
   </main>
 
   <header id="head" class="hidden">
-    <button id="qrBtn" title="QR-Codes zeigen"><span class="dots" id="dots"></span>QR-Codes</button>
-    <div class="code grow">Code<b id="codeTxt"></b></div>
-    <span id="late"></span>
+    <button id="qrBtn" title="QR-Codes zeigen"><span class="dots" id="dots"></span>QR</button>
+    <div class="code">Code<b id="codeTxt"></b></div>
+    <div id="status"></div>
     <button class="danger" id="reset">Neue Runde</button>
   </header>
 
+  <!-- Warten auf Antworten -->
   <main id="lobby" class="hidden">
-    <div class="big" id="count">0</div>
-    <div class="sub">Zettel eingegangen</div>
-    <div style="height:36px"></div>
-    <button class="main" id="mix" style="font-size:30px;padding:24px 48px" disabled>Mischen &amp; lesen</button>
-    <div style="height:24px"></div>
+    <div class="bigNum"><span id="nReady">0</span><small> / <span id="nPlayers2">0</span></small></div>
+    <div class="sub" id="lobbyTxt">fertig</div>
+    <div style="height:22px"></div>
     <div class="row">
-      <button id="showQr">QR-Codes für die Spieler</button>
-      <button id="toReveal" class="hidden">Auflösung zeigen</button>
+      <button class="main" id="mix" style="font-size:26px;padding:20px 40px" disabled>Mischen &amp; präsentieren</button>
+      <button id="toReveal" class="hidden">Alle Antworten der letzten Runde</button>
+    </div>
+    <div class="panel" id="panel">
+      <label>Richtige Antwort von der Karte (optional – wird mit eingemischt)</label>
+      <div id="solForm" class="row" style="justify-content:stretch;flex-wrap:nowrap">
+        <textarea id="solIn" rows="2" placeholder="Lösung eintippen …"></textarea>
+        <button id="solSave">Hinterlegen</button>
+      </div>
+      <div id="solSet" class="solSet hidden"><span>✓ Richtige Antwort ist hinterlegt (verdeckt)</span>
+        <button id="solEdit">Ändern</button><button id="solDel">Entfernen</button></div>
+      <label>Wann zeigen, von wem eine Antwort ist?</label>
+      <div class="seg" id="mode">
+        <button data-m="each">Nach jeder Antwort</button>
+        <button data-m="end">Erst am Ende (Tipp-Runde)</button>
+      </div>
     </div>
     <div class="err" id="lobbyErr"></div>
   </main>
 
+  <!-- Eine Antwort präsentieren -->
   <main id="reader" class="hidden">
+    <div id="letter">A</div>
     <div id="pos"></div>
     <div id="card"></div>
+    <div id="who"></div>
   </main>
 
+  <!-- Übersicht am Ende -->
   <main id="reveal" class="hidden">
     <div id="revealCover">
-      <div style="font-size:40px;font-weight:800">Alle Zettel gelesen</div>
-      <div class="sub">Wer hat was geschrieben?</div>
+      <div style="font-size:40px;font-weight:800">Alle Antworten gehört</div>
+      <div class="sub">Jetzt tippen: Welche ist richtig? Dann auflösen.</div>
       <div style="height:30px"></div>
       <button class="main" id="doReveal" style="font-size:30px;padding:24px 48px">Auflösen</button>
     </div>
     <div id="revealBody" class="hidden" style="width:100%;display:flex;flex-direction:column;align-items:center">
-      <div style="font-size:34px;font-weight:800;margin-bottom:8px">Auflösung</div>
-      <div id="tally"></div>
+      <div style="font-size:32px;font-weight:800;margin-bottom:16px">Wer hat was geschrieben?</div>
       <div id="revealList"></div>
     </div>
-    <div style="height:24px;flex:none"></div>
-    <button id="revealBack" style="flex:none">Zur Übersicht</button>
-    <div style="height:24px;flex:none"></div>
+    <div style="height:22px;flex:none"></div>
+    <button id="revealBack" style="flex:none">Zurück zum Warten</button>
+    <div style="height:22px;flex:none"></div>
   </main>
 
   <div id="speech" class="hidden">
@@ -151,9 +198,15 @@
 
   <nav id="nav" class="hidden">
     <button id="prev">‹ Zurück</button>
-    <button id="lobbyBtn">Übersicht</button>
-    <button class="main" id="next">Weiter ›</button>
+    <button class="main" id="next">Wer war's?</button>
   </nav>
+
+  <div id="count3" class="hidden">
+    <div style="font-size:30px;font-weight:800">Alle sind fertig!</div>
+    <div class="n" id="count3n">3</div>
+    <div class="sub">Es wird gemischt …</div>
+    <button id="count3stop">Abbrechen</button>
+  </div>
 
   <div id="overlay" class="hidden">
     <div class="ovTop">
@@ -165,7 +218,7 @@
       <button class="main" id="closeQr">Fertig</button>
       <button class="danger" id="endGame">Spiel beenden</button>
     </div>
-    <div class="hint">Jeder scannt <b>seinen eigenen</b> farbigen Code und merkt sich seine Farbe. Antippen zeigt einen Code groß.</div>
+    <div class="hint">Jedes Gerät scannt <b>seinen eigenen</b> farbigen Code. Antippen zeigt einen Code groß.</div>
     <div id="qrGrid"></div>
     <div class="hint" id="linkTxt"></div>
   </div>
@@ -182,14 +235,18 @@
   const $ = id => document.getElementById(id);
   const STORE = 'nobody-zettel-raum';
   const LAST = 'nobody-zettel-letzte-runde';
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   let game = JSON.parse(localStorage.getItem(STORE) || 'null');
-  let items = [], i = 0, mixedCount = 0, round = null, timer = null;
+  // items: [{ t, colors: [..], sol: bool }] – gemischt und nach gleichem Text zusammengefasst
+  let items = [], i = 0, shown = new Set(), timer = null, ready = [], locked = false;
+  let autoBlockedFor = null, countdown = null;
 
   const playerUrl = (code, c) => new URL(`./?r=${code}` + (c == null ? '' : `&f=${c}`), location.href).href;
   const hide = (...ids) => ids.forEach(x => $(x).classList.add('hidden'));
   const unhide = (...ids) => ids.forEach(x => $(x).classList.remove('hidden'));
   const MAIN = ['lobby', 'reader', 'reveal', 'nav', 'speech'];
   const saveGame = () => localStorage.setItem(STORE, JSON.stringify(game));
+  const chipHtml = c => `<span style="background:${COLORS[c].hex};color:${ON_COLOR(c)}">${COLORS[c].name}</span>`;
 
   function qrSvg(text) {
     if (typeof qrcode !== 'function') return '';
@@ -197,28 +254,24 @@
     return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
   }
 
-  // ---- QR-Codes, eine Farbe pro Spieler ----
+  // ---------- QR-Codes, eine Farbe pro Gerät ----------
   function renderQr() {
     const n = game.players;
-    $('nPlayers').textContent = n;
+    $('nPlayers').textContent = n; $('nPlayers2').textContent = n;
     $('minus').disabled = n <= 2; $('plus').disabled = n >= COLORS.length;
     $('dots').innerHTML = COLORS.slice(0, Math.min(n, 9)).map(c => `<i style="background:${c.hex}"></i>`).join('');
-    const grid = $('qrGrid');
-    grid.innerHTML = '';
+    $('qrGrid').innerHTML = '';
     for (let c = 0; c < n; c++) {
-      const col = COLORS[c];
       const card = document.createElement('div');
       card.className = 'qrCard';
-      card.style.background = col.hex; card.style.color = ON_COLOR(c);
-      card.innerHTML = `<span>${col.name}</span><div class="qr">${qrSvg(playerUrl(game.code, c))}</div>`;
+      card.style.background = COLORS[c].hex; card.style.color = ON_COLOR(c);
+      card.innerHTML = `<span>${COLORS[c].name}</span><div class="qr">${qrSvg(playerUrl(game.code, c))}</div>`;
       card.onclick = () => showOne(c);
-      grid.appendChild(card);
+      $('qrGrid').appendChild(card);
     }
     $('linkTxt').textContent = 'Ohne Kamera: ' + playerUrl(game.code).replace(/^https?:\/\//, '') + ' öffnen, Code eingeben, Farbe wählen.';
-    layoutQr();
+    layoutQr(); renderStatus();
   }
-
-  // Codes so groß wie möglich, ohne dass man scrollen muss
   function layoutQr() {
     if (!game || $('overlay').classList.contains('hidden')) return;
     const n = game.players, W = window.innerWidth - 40, H = window.innerHeight - 190;
@@ -228,39 +281,42 @@
       const size = Math.min((W - (cols - 1) * 14) / cols, (H - (rows - 1) * 14) / rows - 34);
       if (size > best.size) best = { size, cols };
     }
-    const s = Math.max(120, Math.floor(best.size));
-    $('qrGrid').style.gridTemplateColumns = `repeat(${best.cols}, ${s}px)`;
+    $('qrGrid').style.gridTemplateColumns = `repeat(${best.cols}, ${Math.max(120, Math.floor(best.size))}px)`;
   }
   window.addEventListener('resize', layoutQr);
-
   function showOne(c) {
-    const col = COLORS[c];
-    $('qrOne').style.background = col.hex; $('qrOne').style.color = ON_COLOR(c);
-    $('oneName').textContent = col.name;
+    $('qrOne').style.background = COLORS[c].hex; $('qrOne').style.color = ON_COLOR(c);
+    $('oneName').textContent = COLORS[c].name;
     $('oneQr').innerHTML = qrSvg(playerUrl(game.code, c));
     unhide('qrOne');
   }
   $('qrOne').onclick = () => hide('qrOne');
   function openQr() { unhide('overlay'); renderQr(); }
-
   $('minus').onclick = () => { game.players = Math.max(2, game.players - 1); saveGame(); renderQr(); };
   $('plus').onclick = () => { game.players = Math.min(COLORS.length, game.players + 1); saveGame(); renderQr(); };
 
-  function showStart(msg) {
-    clearInterval(timer); game = null; localStorage.removeItem(STORE); localStorage.removeItem(LAST);
-    hide('head', 'overlay', 'qrOne', ...MAIN); unhide('start');
-    $('startErr').textContent = msg || '';
+  // ---------- Wer ist fertig? (nur Farben, nie Texte) ----------
+  function expected() {
+    const set = new Set([...Array(game.players).keys(), ...ready]);
+    return [...set].sort((a, b) => a - b);
   }
-
-  function enterGame(showQr) {
-    game.players = game.players || 6;
-    $('codeTxt').textContent = game.code; $('codeBig').textContent = game.code;
-    const last = JSON.parse(localStorage.getItem(LAST) || 'null');
-    if (last && last.code === game.code) { items = last.items; mixedCount = items.length; }
-    hide('start'); unhide('head'); showLobby();
-    renderQr();
-    if (showQr) openQr();
-    poll(); clearInterval(timer); timer = setInterval(poll, 2000);
+  function renderStatus() {
+    if (!game) return;
+    $('status').innerHTML = expected().map(c => {
+      const ok = ready.includes(c), col = COLORS[c];
+      return ok
+        ? `<span class="st" style="background:${col.hex};border-color:${col.hex};color:${ON_COLOR(c)}">${col.name} ✓</span>`
+        : `<span class="st wait" style="border-color:${col.hex};color:${col.hex}">${col.name} …</span>`;
+    }).join('');
+    const nReady = ready.length, n = expected().length;
+    $('nReady').textContent = nReady; $('nPlayers2').textContent = n;
+    if (locked) $('lobbyTxt').textContent = 'Runde ist gemischt – „Neue Runde“ für die nächste Frage';
+    else if (nReady === 0) $('lobbyTxt').textContent = 'fertig – warte auf Antworten';
+    else if (nReady < n) $('lobbyTxt').textContent = `fertig – noch ${n - nReady} ${n - nReady === 1 ? 'fehlt' : 'fehlen'}`;
+    else $('lobbyTxt').textContent = 'alle fertig!';
+    $('mix').disabled = nReady === 0;
+    $('mix').textContent = locked ? 'Nochmal mischen & präsentieren'
+      : nReady < n && nReady > 0 ? `Jetzt mischen (${n - nReady} ${n - nReady === 1 ? 'fehlt' : 'fehlen'})` : 'Mischen & präsentieren';
   }
 
   async function poll() {
@@ -268,36 +324,195 @@
     try {
       const s = await rpc('nobody_status', { p_code: game.code, p_key: game.key });
       $('lobbyErr').textContent = '';
-      $('count').textContent = s.count;
-      $('mix').disabled = s.count === 0;
-      round = s.round;
-      const extra = s.count - mixedCount;
-      const reading = !$('reader').classList.contains('hidden');
-      $('late').style.display = reading && extra > 0 ? 'inline' : 'none';
-      $('late').textContent = `+${extra} neu – Übersicht → neu mischen`;
+      ready = s.ready; locked = s.locked;
+      renderStatus();
+      maybeAutoStart();
     } catch (e) {
       if (e.code === '42501') showStart('Das letzte Spiel ist abgelaufen. Starte ein neues.');
       else $('lobbyErr').textContent = 'Keine Verbindung – versuche es weiter …';
     }
   }
 
-  // ---- Vorlesen (eingebaute Sprachausgabe des Geräts) ----
+  // Sobald alle Geräte fertig sind: kurzer Countdown, dann mischen
+  function maybeAutoStart() {
+    const inLobby = !$('lobby').classList.contains('hidden');
+    const allDone = !locked && ready.length > 0 && expected().every(c => ready.includes(c));
+    const key = ready.join(',');
+    if (!inLobby || !allDone || countdown || autoBlockedFor === key || !$('overlay').classList.contains('hidden')) return;
+    let n = 3; $('count3n').textContent = n; unhide('count3');
+    countdown = setInterval(() => {
+      n--; $('count3n').textContent = n;
+      if (n <= 0) { clearInterval(countdown); countdown = null; hide('count3'); startMix(); }
+    }, 1000);
+  }
+  $('count3stop').onclick = () => { clearInterval(countdown); countdown = null; hide('count3'); autoBlockedFor = ready.join(','); };
+
+  // ---------- Lösung von der Karte (bleibt nur auf diesem iPad) ----------
+  function renderSolution() {
+    const has = !!(game && game.solution);
+    $('solForm').classList.toggle('hidden', has); $('solSet').classList.toggle('hidden', !has);
+  }
+  $('solSave').onclick = () => { const v = $('solIn').value.trim(); if (!v) return; game.solution = v; $('solIn').value = ''; saveGame(); renderSolution(); };
+  $('solEdit').onclick = () => { $('solIn').value = game.solution; game.solution = ''; saveGame(); renderSolution(); $('solIn').focus(); };
+  $('solDel').onclick = () => { game.solution = ''; saveGame(); renderSolution(); };
+
+  // ---------- Modus ----------
+  function renderMode() { [...$('mode').children].forEach(b => b.classList.toggle('on', b.dataset.m === game.mode)); }
+  [...$('mode').children].forEach(b => b.onclick = () => { game.mode = b.dataset.m; saveGame(); renderMode(); });
+
+  // ---------- Mischen ----------
+  const norm = s => s.toLowerCase().replace(/\s+/g, ' ').replace(/[.!?…]+$/, '').trim();
+  function shuffle(a) { for (let k = a.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; }
+
+  async function startMix() {
+    $('mix').disabled = true;
+    try {
+      const got = await rpc('nobody_shuffle', { p_code: game.code, p_key: game.key });
+      const groups = new Map();
+      for (const n of got) {
+        const k = norm(n.t);
+        if (!groups.has(k)) groups.set(k, { t: n.t, colors: [], sol: false });
+        groups.get(k).colors.push(n.c);
+      }
+      if (game.solution) {
+        const k = norm(game.solution);
+        if (!groups.has(k)) groups.set(k, { t: game.solution, colors: [], sol: true });
+        else groups.get(k).sol = true;   // jemand hat die richtige Antwort geschrieben
+      }
+      items = shuffle([...groups.values()]);
+      if (!items.length) return;
+      i = 0; shown = new Set(); locked = true;
+      localStorage.setItem(LAST, JSON.stringify({ code: game.code, items }));
+      hide(...MAIN); unhide('reader', 'nav', 'speech');
+      show();
+    } catch { $('lobbyErr').textContent = 'Mischen hat nicht geklappt. Nochmal tippen.'; }
+    finally { renderStatus(); }
+  }
+  $('mix').onclick = startMix;
+
+  // ---------- Präsentieren: Antwort zeigen, vorlesen, dann Farbe aufdecken ----------
+  function whoHtml(it) {
+    const parts = it.colors.map(c =>
+      `<div class="whoChip" style="background:${COLORS[c].hex};color:${ON_COLOR(c)}"><small>Das war</small>${COLORS[c].name.toUpperCase()}</div>`);
+    if (it.sol) parts.push(`<div class="whoChip sol"><small>${it.colors.length ? 'und außerdem' : 'Das ist'}</small>✓ DIE RICHTIGE ANTWORT</div>`);
+    return parts.join('');
+  }
+  function whoSpeech(it) {
+    const names = it.colors.map(c => COLORS[c].name);
+    let s = names.length ? 'Das war ' + names.join(' und ') + '.' : '';
+    if (it.sol) s += names.length ? ' Und das ist die richtige Antwort!' : ' Das ist die richtige Antwort!';
+    return s;
+  }
+
+  function show() {
+    const it = items[i], last = i === items.length - 1, revealed = shown.has(i);
+    stopSpeaking();
+    $('letter').textContent = LETTERS[i] || i + 1;
+    $('pos').textContent = `Antwort ${i + 1} von ${items.length}`;
+    $('card').textContent = it.t; $('card').scrollTop = 0;
+    $('who').innerHTML = revealed ? whoHtml(it) : '';
+    $('prev').disabled = i === 0;
+    if (game.mode === 'end') $('next').textContent = last ? 'Fertig – zur Auflösung' : 'Nächste Antwort ›';
+    else $('next').textContent = !revealed ? 'Wer war\'s?' : last ? 'Alle Antworten ansehen' : 'Nächste Antwort ›';
+    if (!revealed && synth && $('auto').checked) speak(`${LETTERS[i] || ''}: ${it.t}`);
+  }
+
+  $('next').onclick = () => {
+    const last = i === items.length - 1;
+    if (game.mode !== 'end' && !shown.has(i)) {
+      shown.add(i); $('who').innerHTML = whoHtml(items[i]);
+      if (synth && $('auto').checked) speak(whoSpeech(items[i]));
+      $('next').textContent = last ? 'Alle Antworten ansehen' : 'Nächste Antwort ›';
+      return;
+    }
+    if (!last) { i++; show(); return; }
+    showReveal(game.mode === 'end');
+  };
+  $('prev').onclick = () => { if (i > 0) { i--; show(); } };
+
+  // ---------- Übersicht mit allen Farben ----------
+  function showReveal(covered) {
+    stopSpeaking();
+    hide(...MAIN); unhide('reveal');
+    $('revealCover').classList.toggle('hidden', !covered);
+    $('revealBody').classList.toggle('hidden', covered);
+    if (!covered) renderReveal();
+  }
+  function renderReveal() {
+    $('revealList').innerHTML = '';
+    items.forEach((it, k) => {
+      const row = document.createElement('div');
+      row.className = 'rv' + (it.sol ? ' sol' : '');
+      const txt = document.createElement('div'); txt.className = 'txt'; txt.textContent = it.t;
+      const tags = document.createElement('div'); tags.className = 'tags';
+      tags.innerHTML = it.colors.map(chipHtml).join('') +
+        (it.sol ? '<span style="background:#1d3b2a;color:#8be3a9">✓ Richtig</span>' : '');
+      const let_ = document.createElement('div'); let_.className = 'let'; let_.textContent = LETTERS[k] || k + 1;
+      row.append(let_, txt, tags); $('revealList').appendChild(row);
+    });
+  }
+  $('doReveal').onclick = () => showReveal(false);
+  $('toReveal').onclick = () => showReveal(false);
+  $('revealBack').onclick = showLobby;
+
+  function showLobby() {
+    stopSpeaking();
+    hide(...MAIN); unhide('lobby');
+    $('toReveal').classList.toggle('hidden', !items.length);
+    renderStatus(); renderSolution(); renderMode();
+  }
+
+  // ---------- Spiel ----------
+  function showStart(msg) {
+    clearInterval(timer); game = null; localStorage.removeItem(STORE); localStorage.removeItem(LAST);
+    hide('head', 'overlay', 'qrOne', 'count3', ...MAIN); unhide('start');
+    $('startErr').textContent = msg || '';
+  }
+  function enterGame(showQr) {
+    game.players = game.players || 6; game.mode = game.mode || 'each';
+    $('codeTxt').textContent = game.code; $('codeBig').textContent = game.code;
+    const last = JSON.parse(localStorage.getItem(LAST) || 'null');
+    items = last && last.code === game.code && last.items[0] && last.items[0].colors ? last.items : [];
+    hide('start'); unhide('head'); showLobby(); renderQr();
+    if (showQr) openQr();
+    poll(); clearInterval(timer); timer = setInterval(poll, 2000);
+  }
+
+  $('newRoom').onclick = async () => {
+    $('newRoom').disabled = true; $('startErr').textContent = '';
+    try {
+      const r = await rpc('nobody_create_room');
+      game = { code: r.code, key: r.key, players: 6, mode: 'each', solution: '' };
+      saveGame(); localStorage.removeItem(LAST); items = []; ready = []; locked = false;
+      enterGame(true);
+    } catch { $('startErr').textContent = 'Keine Verbindung. Internet an?'; }
+    $('newRoom').disabled = false;
+  };
+  $('reset').onclick = async () => {
+    if (!confirm('Neue Runde starten? Die Antworten werden gelöscht, alle Handys springen zurück zum Schreiben. Die Übersicht der letzten Runde bleibt auf dem iPad.')) return;
+    try {
+      await rpc('nobody_reset', { p_code: game.code, p_key: game.key });
+      game.solution = ''; saveGame(); ready = []; locked = false; autoBlockedFor = null;
+      showLobby(); poll();
+    } catch { alert('Hat nicht geklappt. Internet an?'); }
+  };
+  $('qrBtn').onclick = openQr;
+  $('closeQr').onclick = () => hide('overlay');
+  $('endGame').onclick = () => { if (confirm('Spiel beenden? Danach gibt es einen neuen Code und neue QR-Codes.')) showStart(); };
+
+  // ---------- Vorlesen (eingebaute Sprachausgabe des Geräts) ----------
   const synth = window.speechSynthesis;
   const SPEECH = 'nobody-zettel-vorlesen';
-  const prefs = Object.assign({ auto: false, voice: '', rate: '0.95' },
-                              JSON.parse(localStorage.getItem(SPEECH) || '{}'));
+  const prefs = Object.assign({ auto: true, voice: '', rate: '0.95' }, JSON.parse(localStorage.getItem(SPEECH) || '{}'));
   const savePrefs = () => localStorage.setItem(SPEECH, JSON.stringify(prefs));
   let voices = [], current = null;
-  const textOf = k => items[k] ? items[k].t : '';
 
   function loadVoices() {
     if (!synth) return;
     const all = synth.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith('de'));
-    // bessere Stimmen (Premium/Erweitert) nach vorn
     const score = v => (/premium|enhanced|erweitert/i.test(v.name) ? 0 : 1) + (v.localService ? 0 : 0.5);
     voices = all.sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
-    const sel = $('voice');
-    sel.innerHTML = '';
+    const sel = $('voice'); sel.innerHTML = '';
     if (!voices.length) { sel.style.display = 'none'; return; }
     sel.style.display = '';
     for (const v of voices) {
@@ -307,14 +522,11 @@
     }
     if (voices.some(v => v.voiceURI === prefs.voice)) sel.value = prefs.voice;
   }
-
   function stopSpeaking() {
     if (!synth) return;
-    current = null;
-    synth.cancel();
+    current = null; synth.cancel();
     $('speak').classList.remove('on'); $('speak').textContent = '🔊 Vorlesen';
   }
-
   function speak(text) {
     if (!synth || !text) return;
     synth.cancel();
@@ -324,131 +536,31 @@
     u.lang = v ? v.lang : 'de-DE';
     u.rate = parseFloat($('rate').value);
     current = u;
-    // nur das aktuelle Vorlesen darf den Knopf zurücksetzen (abgebrochene melden sich verspätet)
-    u.onend = u.onerror = () => {
+    u.onend = u.onerror = () => {   // nur das aktuelle Vorlesen setzt den Knopf zurück
       if (current !== u) return;
       current = null; $('speak').classList.remove('on'); $('speak').textContent = '🔊 Vorlesen';
     };
     $('speak').classList.add('on'); $('speak').textContent = '■ Stopp';
-    // kleine Pause nach cancel(), sonst verschluckt Safari manchmal den Anfang
-    setTimeout(() => synth.speak(u), 60);
+    setTimeout(() => synth.speak(u), 60);   // Safari verschluckt sonst manchmal den Anfang
   }
-
+  const readCurrent = () => items[i] && speak(`${LETTERS[i] || ''}: ${items[i].t}`);
   if (!synth) {
     $('speech').innerHTML = '<span style="color:#a8a8b0">Vorlesen wird von diesem Browser nicht unterstützt.</span>';
   } else {
     loadVoices();
     synth.addEventListener ? synth.addEventListener('voiceschanged', loadVoices) : (synth.onvoiceschanged = loadVoices);
-    $('auto').checked = prefs.auto;
-    $('rate').value = prefs.rate;
-    $('speak').onclick = () => $('speak').classList.contains('on') ? stopSpeaking() : speak(textOf(i));
-    $('auto').onchange = () => { prefs.auto = $('auto').checked; savePrefs(); if (prefs.auto) speak(textOf(i)); };
-    $('voice').onchange = () => { prefs.voice = $('voice').value; savePrefs(); speak(textOf(i)); };
-    $('rate').onchange = () => { prefs.rate = $('rate').value; savePrefs(); speak(textOf(i)); };
+    $('auto').checked = prefs.auto; $('rate').value = prefs.rate;
+    $('speak').onclick = () => $('speak').classList.contains('on') ? stopSpeaking() : readCurrent();
+    $('auto').onchange = () => { prefs.auto = $('auto').checked; savePrefs(); };
+    $('voice').onchange = () => { prefs.voice = $('voice').value; savePrefs(); readCurrent(); };
+    $('rate').onchange = () => { prefs.rate = $('rate').value; savePrefs(); readCurrent(); };
+    // iPad: Sprachausgabe einmal per Antippen freischalten, damit sie später auch automatisch startet
+    const unlock = () => { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u);
+                           document.removeEventListener('pointerdown', unlock); };
+    document.addEventListener('pointerdown', unlock);
   }
 
-  // ---- Lesen: hier bleibt alles anonym, keine Farbe ----
-  function show() {
-    stopSpeaking();
-    if (synth && $('auto').checked) speak(textOf(i));
-    $('card').textContent = textOf(i);
-    $('pos').textContent = `Zettel ${i + 1} von ${items.length}`;
-    $('prev').disabled = i === 0;
-    $('next').textContent = i === items.length - 1 ? 'Fertig ✓' : 'Weiter ›';
-    $('card').scrollTop = 0;
-  }
-
-  function showLobby() {
-    stopSpeaking();
-    hide(...MAIN); unhide('lobby'); $('late').style.display = 'none';
-    $('toReveal').classList.toggle('hidden', !items.length);
-  }
-
-  // ---- Auflösung: jetzt mit Farben ----
-  function showReveal(covered) {
-    stopSpeaking();
-    hide(...MAIN); unhide('reveal');
-    $('revealCover').classList.toggle('hidden', !covered);
-    $('revealBody').classList.toggle('hidden', covered);
-    if (!covered) renderReveal();
-  }
-
-  function renderReveal() {
-    const counts = {};
-    items.forEach(it => { const k = it.c == null ? 'x' : it.c; counts[k] = (counts[k] || 0) + 1; });
-    $('tally').innerHTML = Object.keys(counts).sort((a, b) => (a === 'x') - (b === 'x') || a - b).map(k => {
-      const c = k === 'x' ? null : +k;
-      const bg = c == null ? '#3a3b44' : COLORS[c].hex, fg = c == null ? '#ddd' : ON_COLOR(c);
-      const name = c == null ? 'ohne Farbe' : COLORS[c].name;
-      return `<span style="background:${bg};color:${fg}">${name}: ${counts[k]}</span>`;
-    }).join('');
-    const list = $('revealList');
-    list.innerHTML = '';
-    items.forEach((it, k) => {
-      const c = it.c;
-      const row = document.createElement('div');
-      row.className = 'rv';
-      const chip = document.createElement('div');
-      chip.className = 'chip';
-      chip.style.background = c == null ? '#3a3b44' : COLORS[c].hex;
-      chip.style.color = c == null ? '#ddd' : ON_COLOR(c);
-      chip.innerHTML = `<small>Zettel ${k + 1}</small>${c == null ? 'ohne Farbe' : COLORS[c].name}`;
-      const txt = document.createElement('div');
-      txt.className = 'txt'; txt.textContent = it.t;
-      row.append(chip, txt); list.appendChild(row);
-    });
-  }
-
-  $('doReveal').onclick = () => showReveal(false);
-  $('toReveal').onclick = () => showReveal(false);
-  $('revealBack').onclick = showLobby;
-
-  $('newRoom').onclick = async () => {
-    $('newRoom').disabled = true; $('startErr').textContent = '';
-    try {
-      const r = await rpc('nobody_create_room');
-      game = { code: r.code, key: r.key, players: 6 };
-      saveGame(); localStorage.removeItem(LAST);
-      items = []; mixedCount = 0; round = null; $('mix').textContent = 'Mischen & lesen';
-      enterGame(true);
-    } catch { $('startErr').textContent = 'Keine Verbindung. Internet an?'; }
-    $('newRoom').disabled = false;
-  };
-
-  $('mix').onclick = async () => {
-    $('mix').disabled = true;
-    try {
-      const got = await rpc('nobody_shuffle', { p_code: game.code, p_key: game.key });
-      if (got.length) {
-        items = got; mixedCount = items.length; i = 0;
-        // gemischte Runde merken, damit die Auflösung auch nach "Neue Runde" oder Neuladen bleibt
-        localStorage.setItem(LAST, JSON.stringify({ code: game.code, items }));
-        hide(...MAIN); unhide('reader', 'nav', 'speech');
-        $('mix').textContent = 'Neu mischen & lesen'; $('toReveal').textContent = 'Auflösung zeigen';
-        show();
-      }
-    } catch { $('lobbyErr').textContent = 'Mischen hat nicht geklappt. Nochmal tippen.'; }
-    $('mix').disabled = false;
-  };
-  $('next').onclick = () => { if (i < items.length - 1) { i++; show(); } else showReveal(true); };
-  $('prev').onclick = () => { if (i > 0) { i--; show(); } };
-  $('lobbyBtn').onclick = showLobby;
-  $('reset').onclick = async () => {
-    if (!confirm('Neue Runde starten? Die Zettel werden gelöscht, die Auflösung der letzten Runde bleibt auf dem iPad. Code und QR-Codes bleiben gleich.')) return;
-    try {
-      await rpc('nobody_reset', { p_code: game.code, p_key: game.key });
-      mixedCount = 0; $('mix').textContent = 'Mischen & lesen';
-      showLobby(); $('toReveal').textContent = items.length ? 'Auflösung letzte Runde' : 'Auflösung zeigen';
-      poll();
-    } catch { alert('Hat nicht geklappt. Internet an?'); }
-  };
-  $('qrBtn').onclick = $('showQr').onclick = openQr;
-  $('closeQr').onclick = () => hide('overlay');
-  $('endGame').onclick = () => {
-    if (confirm('Spiel beenden? Danach gibt es einen neuen Code und neue QR-Codes.')) showStart();
-  };
-
-  // Wischen und Pfeiltasten
+  // Wischen und Pfeiltasten beim Präsentieren
   let sx = null;
   $('reader').addEventListener('touchstart', e => sx = e.touches[0].clientX, { passive: true });
   $('reader').addEventListener('touchend', e => {

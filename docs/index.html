@@ -3,15 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Zettel abgeben</title>
+<title>Nobody-Zettel</title>
 <style>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100dvh; font: 18px/1.4 -apple-system, system-ui, sans-serif;
          background: #15161a; color: #f2f2f2; display: flex; flex-direction: column;
          padding: max(20px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); gap: 14px; }
-  h1 { margin: 0; font-size: 26px; display: flex; align-items: baseline; gap: 10px; }
-  h1 small { font-size: 15px; font-weight: 600; color: #a8a8b0; letter-spacing: 2px; }
+  h1 { margin: 0; font-size: 26px; }
   p { margin: 0; color: #a8a8b0; }
   textarea, input { width: 100%; font: inherit; font-size: 22px; padding: 14px; border-radius: 14px;
                     border: 2px solid #33343c; background: #1f2026; color: #fff; }
@@ -20,17 +19,23 @@
   textarea:focus, input:focus { outline: none; border-color: var(--me, #f5c542); }
   button { font: inherit; font-weight: 700; font-size: 22px; padding: 18px; border: 0; border-radius: 14px;
            background: #f5c542; color: #15161a; }
+  button.ghost { background: #2c2d35; color: #f2f2f2; font-size: 18px; padding: 14px; }
   button:disabled { opacity: .5; }
   .count { text-align: right; font-size: 14px; color: #777; margin-top: -8px; }
   .msg { display: none; text-align: center; padding: 16px; border-radius: 14px; font-weight: 700; font-size: 19px; }
-  .ok { background: #1d3b2a; color: #8be3a9; }
   .err { background: #3b1d1d; color: #ff9b9b; }
   .hidden { display: none !important; }
   section { display: flex; flex-direction: column; gap: 14px; flex: 1; }
   #badge { border-radius: 14px; padding: 14px 18px; font-size: 24px; font-weight: 800; text-align: center; }
   #badge span { display: block; font-size: 14px; font-weight: 600; opacity: .85; }
   .colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-  .colors button { font-size: 18px; padding: 18px 6px; border: 3px solid transparent; }
+  .colors button { font-size: 18px; padding: 18px 6px; }
+  .state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+           text-align: center; gap: 14px; }
+  .state .icon { font-size: 72px; line-height: 1; }
+  .state .title { font-size: 28px; font-weight: 800; }
+  .state .mine { background: #1f2026; border-radius: 14px; padding: 14px 18px; font-size: 18px; color: #c8c8d0;
+                 max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; }
 </style>
 </head>
 <body>
@@ -44,39 +49,94 @@
 
   <section id="pick" class="hidden">
     <h1>Welche Farbe bist du?</h1>
-    <p>Nimm die Farbe deines QR-Codes. Am Ende wird damit aufgelöst, welcher Zettel von wem war.</p>
+    <p>Nimm die Farbe deines QR-Codes. Daran wird am Ende erkannt, welche Antwort von dir war.</p>
     <div class="colors" id="colors"></div>
   </section>
 
-  <section id="write" class="hidden">
+  <section id="play" class="hidden">
     <div id="badge"></div>
-    <h1>Dein Zettel <small id="room"></small></h1>
-    <p>Beim Vorlesen bleibt es anonym. Erst bei der Auflösung sieht man deine Farbe.</p>
-    <textarea id="t" maxlength="600" placeholder="Hier tippen …"></textarea>
-    <div class="count"><span id="n">0</span> / 600</div>
-    <button id="send">Abschicken</button>
-    <div class="msg ok" id="ok">✓ Angekommen. Du kannst noch einen schicken.</div>
-    <div class="msg err" id="err"></div>
+
+    <!-- Schreiben -->
+    <div id="write" class="hidden" style="display:flex;flex-direction:column;gap:14px;flex:1">
+      <h1>Deine Antwort</h1>
+      <p>Erfinde eine glaubwürdige Antwort. Niemand sieht sie, bevor gemischt wird.</p>
+      <textarea id="t" maxlength="600" placeholder="Hier tippen …"></textarea>
+      <div class="count"><span id="n">0</span> / 600</div>
+      <button id="send">Fertig – abgeben</button>
+      <div class="msg err" id="err"></div>
+    </div>
+
+    <!-- Abgegeben, warten -->
+    <div id="done" class="state hidden">
+      <div class="icon">✓</div>
+      <div class="title">Abgegeben</div>
+      <p>Warte auf die anderen. Sobald alle fertig sind, wird gemischt.</p>
+      <div class="mine" id="mine"></div>
+      <button class="ghost" id="edit">Antwort ändern</button>
+    </div>
+
+    <!-- Runde läuft -->
+    <div id="locked" class="state hidden">
+      <div class="icon" id="lockedIcon">🎲</div>
+      <div class="title" id="lockedTitle">Es wird vorgelesen</div>
+      <p id="lockedText">Hör gut zu. Die nächste Runde startet hier von selbst.</p>
+    </div>
+
+    <!-- Spiel vorbei -->
+    <div id="gone" class="state hidden">
+      <div class="icon">👋</div>
+      <div class="title">Spiel beendet</div>
+      <p>Scanne einen neuen QR-Code vom iPad.</p>
+    </div>
   </section>
 
 <script src="api.js"></script>
 <script>
   const $ = id => document.getElementById(id);
-  let room = null, color = null;
+  let room = null, color = null, round = null, editing = false, timer = null;
+  const DRAFT = () => `nobody-antwort-${room}-${color}-${round}`;
 
   function showMsg(el, text) { el.textContent = text; el.style.display = 'block'; }
-  function only(id) { ['join', 'pick', 'write'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
+  function only(id) { ['join', 'pick', 'play'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
+  function view(id) { ['write', 'done', 'locked', 'gone'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
 
-  function startWriting(c) {
+  function startPlaying(c) {
     color = c;
     const col = COLORS[c];
-    $('badge').innerHTML = `Du bist ${col.name.toUpperCase()}<span>Spielerfarbe</span>`;
+    $('badge').innerHTML = `Du bist ${col.name.toUpperCase()}<span>Code ${room}</span>`;
     $('badge').style.background = col.hex; $('badge').style.color = ON_COLOR(c);
     document.documentElement.style.setProperty('--me', col.hex);
     $('send').style.background = col.hex; $('send').style.color = ON_COLOR(c);
-    $('room').textContent = room;
     history.replaceState(null, '', `?r=${room}&f=${c}`);
-    only('write');
+    only('play');
+    refresh(); clearInterval(timer); timer = setInterval(refresh, 2500);
+  }
+
+  // Stand vom Server holen und passende Ansicht zeigen
+  async function refresh() {
+    let s;
+    try { s = await rpc('nobody_player_state', { p_code: room, p_color: color }); }
+    catch { return; }                       // kurz kein Netz: einfach beim nächsten Mal
+    if (!s.exists) { clearInterval(timer); view('gone'); return; }
+    if (s.round !== round) {                // neue Runde → frisch schreiben
+      round = s.round; editing = false;
+      $('t').value = sessionStorage.getItem(DRAFT()) || ''; $('n').textContent = $('t').value.length;
+    }
+    if (s.locked) {
+      editing = false;
+      $('lockedIcon').textContent = s.done ? '🎲' : '⏳';
+      $('lockedTitle').textContent = s.done ? 'Es wird vorgelesen' : 'Runde läuft schon';
+      $('lockedText').textContent = s.done
+        ? 'Deine Antwort ist im Spiel. Hör gut zu – die nächste Runde startet hier von selbst.'
+        : 'Diesmal bist du nicht dabei. Die nächste Runde startet hier von selbst.';
+      view('locked');
+    } else if (s.done && !editing) {
+      $('mine').textContent = sessionStorage.getItem(DRAFT()) || '';
+      $('mine').style.display = $('mine').textContent ? '' : 'none';
+      view('done');
+    } else if (!s.done || editing) {
+      if ($('write').classList.contains('hidden')) view('write');
+    }
   }
 
   async function join(code, c) {
@@ -89,7 +149,7 @@
         showMsg($('joinErr'), 'Diesen Code gibt es nicht. Nochmal aufs iPad schauen.');
       } else {
         room = code;
-        if (Number.isInteger(c) && COLORS[c]) startWriting(c);
+        if (Number.isInteger(c) && COLORS[c]) startPlaying(c);
         else { history.replaceState(null, '', '?r=' + code); only('pick'); }
       }
     } catch { only('join'); showMsg($('joinErr'), 'Keine Verbindung. Internet an?'); }
@@ -99,13 +159,14 @@
   COLORS.forEach((col, c) => {
     const b = document.createElement('button');
     b.textContent = col.name; b.style.background = col.hex; b.style.color = ON_COLOR(c);
-    b.onclick = () => startWriting(c);
+    b.onclick = () => startPlaying(c);
     $('colors').appendChild(b);
   });
 
   $('go').onclick = () => join($('code').value);
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join($('code').value); });
-  $('t').addEventListener('input', () => { $('n').textContent = $('t').value.length; $('ok').style.display = 'none'; });
+  $('t').addEventListener('input', () => { $('n').textContent = $('t').value.length; });
+  $('edit').onclick = () => { editing = true; view('write'); $('t').focus(); };
 
   $('send').onclick = async () => {
     const text = $('t').value.trim();
@@ -113,10 +174,13 @@
     $('send').disabled = true; $('err').style.display = 'none';
     try {
       await rpc('nobody_send', { p_code: room, p_text: text, p_color: color });
-      $('t').value = ''; $('n').textContent = 0; $('ok').style.display = 'block'; $('t').blur();
+      sessionStorage.setItem(DRAFT(), text);
+      editing = false; $('t').blur();
+      await refresh();
     } catch (e) {
-      showMsg($('err'), e.message === 'Raum nicht gefunden'
-        ? 'Das Spiel ist beendet. Neuen Code vom iPad holen.'
+      if (e.message === 'Runde läuft') { editing = false; await refresh(); }
+      else showMsg($('err'), e.message === 'Raum nicht gefunden'
+        ? 'Das Spiel ist beendet. Neuen QR-Code vom iPad holen.'
         : 'Hat nicht geklappt. Nochmal versuchen.');
     }
     $('send').disabled = false;

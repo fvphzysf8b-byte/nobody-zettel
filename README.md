@@ -1,20 +1,33 @@
 # Nobody-Zettel
 
-Alle schicken anonym einen Text vom Handy, der Zugleiter mischt auf dem iPad und liest vor –
-ohne Handschrift entziffern.
+Digitale Antwortzettel für Spiele im Stil von „Nobody is perfect“: Jedes Handy schickt verdeckt
+eine Antwort, das Spielleiter-Gerät (iPad) dient nur als zentrale Schnittstelle, mischt,
+präsentiert und liest vor – und deckt danach per Farbcode auf, von welchem Gerät die Antwort stammt.
 
-- **Zugleiter (iPad):** `leiter.html` öffnen → „Neues Spiel starten“ → Spielerzahl einstellen.
-  Jeder Spieler bekommt einen eigenen QR-Code in einer Farbe (Rot, Blau, Grün …).
-- **Spieler (Handy):** den eigenen farbigen QR-Code scannen – oder Startseite öffnen,
-  4-Buchstaben-Code eingeben und Farbe wählen.
-- **Lesen:** gemischt und anonym, optional mit Vorlesestimme.
-- **Auflösung:** nach dem letzten Zettel zeigt das iPad zu jedem Zettel die Farbe.
-  Sie bleibt auf dem iPad gespeichert, auch nach „Neue Runde“ oder Neuladen – bis neu gemischt wird.
+## Ablauf
+
+1. **Spielleiter (iPad):** `leiter.html` → „Neues Spiel starten“ → Spielerzahl einstellen.
+   Jedes Gerät bekommt einen eigenen QR-Code in einer Farbe (Rot, Blau, Grün …).
+2. **Spieler (Handy):** eigenen farbigen QR-Code scannen (oder Startseite öffnen, Code eingeben,
+   Farbe wählen) → Antwort schreiben → „Fertig – abgeben“. Bis zum Mischen kann man sie ändern.
+3. **iPad oben:** zeigt nur, wer fertig ist („Rot ✓ Blau …“) – nie die Texte.
+4. **Alle fertig:** 3-Sekunden-Countdown, dann wird automatisch gemischt und gesperrt.
+   (Fehlt jemand, geht es auch per Knopf „Jetzt mischen“.)
+5. **Präsentieren:** Antworten erscheinen zufällig nacheinander mit Buchstaben A, B, C …
+   und werden vorgelesen. Danach „Wer war's?“ → Farbe des Geräts.
+6. **Neue Runde:** löscht die Antworten, alle Handys springen zurück zum Schreiben.
+
+## Anleihen bei „Nobody is perfect“
+
+- **Richtige Antwort** von der Karte kann am iPad verdeckt hinterlegt werden; sie wird mit
+  eingemischt und bei der Auflösung als „✓ Richtig“ markiert. Sie bleibt nur auf dem iPad.
+- **Gleiche Antworten** werden nur einmal präsentiert und zeigen bei der Auflösung alle Farben.
+- **Modus „Erst am Ende“:** erst alle Antworten vorlesen, dann tippen, dann gemeinsam auflösen.
 
 ## Aufbau
 
 - `docs/` – die Webseite (GitHub Pages, reines HTML/JS)
 - `supabase/schema.sql` – Datenbank: eigenes Schema `nobody`, nur über `nobody_*`-Funktionen erreichbar.
-  Lesen, Mischen und Löschen nur mit dem geheimen Leiter-Schlüssel, der im iPad-Browser gespeichert ist.
-  Räume werden nach 24 Stunden gelöscht.
-- `lokal/` – Offline-Variante ohne Internet: `python3 lokal/server.py` auf einem Mac im selben WLAN.
+  Mischen, Status und Löschen nur mit dem geheimen Leiter-Schlüssel, der im iPad-Browser gespeichert ist.
+  Eine Antwort pro Farbe und Runde; nach dem Mischen gesperrt. Räume werden nach 24 Stunden gelöscht.
+- `lokal/` – ältere Offline-Variante ohne Internet (`python3 lokal/server.py`, ohne Farben/Vorlesen).
