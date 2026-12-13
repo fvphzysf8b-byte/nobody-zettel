@@ -48,6 +48,10 @@
   .opt:disabled { opacity: .45; }
   .opt small { display: block; font-size: 13px; color: #a8a8b0; font-weight: 600; }
   #tipInfo { text-align: center; color: #8be3a9; font-weight: 700; min-height: 1.4em; }
+  .or { display: flex; align-items: center; gap: 12px; color: #6b6b75; font-size: 15px; margin: 10px 0 2px; }
+  .or::before, .or::after { content: ''; flex: 1; height: 1px; background: #33343c; }
+  #leader { background: #2c2d35; color: #f2f2f2; font-size: 19px; }
+  #leader small { display: block; font-size: 14px; font-weight: 600; color: #a8a8b0; margin-top: 2px; }
   .state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
            text-align: center; gap: 14px; }
   .state .icon { font-size: 72px; line-height: 1; }
@@ -61,8 +65,10 @@
     <h1>Nobody-Zettel</h1>
     <p>Scanne deinen farbigen QR-Code am iPad – oder gib den Code ein, der dort steht.</p>
     <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
-    <button id="go">Weiter</button>
+    <button id="go">Mitmachen</button>
     <div class="msg err" id="joinErr"></div>
+    <div class="or">oder</div>
+    <button id="leader" onclick="location.href='leiter.html'">👑 Ich bin Spielleiter – Spiel starten<small>Am besten auf dem iPad öffnen, das auf dem Tisch liegt</small></button>
   </section>
 
   <section id="pick" class="hidden">

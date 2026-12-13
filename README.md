@@ -4,6 +4,16 @@ Digitale Antwortzettel für Spiele im Stil von „Nobody is perfect“: Jedes Ha
 eine Antwort, das Spielleiter-Gerät (iPad) dient nur als zentrale Schnittstelle, mischt,
 präsentiert und liest vor – und deckt danach per Farbcode auf, von welchem Gerät die Antwort stammt.
 
+
+## Ein Link für alle
+
+**https://fvphzysf8b-byte.github.io/nobody-zettel/**
+
+- Spieler: Code eingeben oder farbigen QR-Code am iPad scannen → „Mitmachen“.
+- Spielleiter: „👑 Ich bin Spielleiter – Spiel starten“ (am besten auf dem iPad).
+- In der QR-Ansicht teilt „📤 Spieler-Link teilen“ den Link mit eingetragenem Code (WhatsApp, AirDrop …);
+  beim großen Einzel-QR teilt „📤 Link teilen“ den Link für genau diese Farbe.
+
 ## Ablauf
 
 1. **iPad (liegt auf dem Tisch):** `leiter.html` → Punkte wählen (**Spielbrett** = Standard, oder **App**)

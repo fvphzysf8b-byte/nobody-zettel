@@ -181,6 +181,8 @@
     <div style="height:26px"></div>
     <button class="main" id="newRoom" style="font-size:30px;padding:24px 48px">Neues Spiel starten</button>
     <div class="err" id="startErr"></div>
+    <div style="height:28px"></div>
+    <a href="./" style="color:#a8a8b0;font-size:18px">Ich bin Spieler – zum Mitmachen ›</a>
   </main>
 
   <header id="head" class="hidden">
@@ -318,6 +320,7 @@
         </div>
       </div>
       <div style="flex:1"></div>
+      <button id="shareAll">📤 Spieler-Link teilen</button>
       <button class="main" id="closeQr">Fertig</button>
       <button class="danger" id="endGame">Spiel beenden</button>
     </div>
@@ -329,6 +332,7 @@
   <div id="qrOne" class="hidden">
     <div class="name" id="oneName"></div>
     <div class="qr" id="oneQr"></div>
+    <button id="shareOne" style="background:rgba(0,0,0,.25);color:inherit">📤 Link teilen</button>
     <div style="font-size:18px;opacity:.85">Tippen zum Schließen</div>
   </div>
 
@@ -396,12 +400,30 @@
   }
   window.addEventListener('resize', layoutQr);
   function showOne(c) {
+    oneColor = c;
     $('qrOne').style.background = COLORS[c].hex; $('qrOne').style.color = ON_COLOR(c);
     $('oneName').textContent = COLORS[c].name;
     $('oneQr').innerHTML = qrSvg(playerUrl(game.code, c));
     unhide('qrOne');
   }
   $('qrOne').onclick = () => hide('qrOne');
+  let oneColor = null;
+
+  // Link teilen: auf dem iPad über das Teilen-Menü (WhatsApp, AirDrop …), sonst in die Zwischenablage
+  async function shareLink(url, text) {
+    if (navigator.share) {
+      try { await navigator.share({ title: 'Nobody-Zettel', text, url }); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    try { await navigator.clipboard.writeText(url); alert('Link kopiert:\n' + url); }
+    catch { prompt('Link zum Kopieren:', url); }
+  }
+  $('shareAll').onclick = () => shareLink(playerUrl(game.code),
+    `Mach mit bei Nobody-Zettel! Link öffnen, Code ${game.code} ist schon drin – dann deine Farbe wählen.`);
+  $('shareOne').onclick = e => {
+    e.stopPropagation();
+    shareLink(playerUrl(game.code, oneColor), `Nobody-Zettel: Du bist ${COLORS[oneColor].name}. Einfach den Link öffnen.`);
+  };
   function openQr() { unhide('overlay'); renderQr(); }
   $('minus').onclick = () => { game.players = Math.max(2, game.players - 1); saveGame(); renderQr(); };
   $('plus').onclick = () => { game.players = Math.min(COLORS.length, game.players + 1); saveGame(); renderQr(); };
