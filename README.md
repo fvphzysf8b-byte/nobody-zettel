@@ -6,18 +6,20 @@ präsentiert und liest vor – und deckt danach per Farbcode auf, von welchem Ge
 
 ## Ablauf
 
-1. **Spielleiter (iPad):** `leiter.html` → „Neues Spiel starten“ → Spielerzahl einstellen.
-   Jedes Gerät bekommt einen eigenen QR-Code in einer Farbe (Rot, Blau, Grün …).
-   Pro Runde tippt das iPad die **Frage** von der Karte ein (erscheint auf allen Handys) und
-   hinterlegt verdeckt die **Original-Antwort** (Pflicht – sie wird mit eingemischt).
-2. **Spieler (Handy):** eigenen farbigen QR-Code scannen (oder Startseite öffnen, Code eingeben,
+1. **iPad (liegt auf dem Tisch):** `leiter.html` → „Neues Spiel starten“ → Spielerzahl einstellen.
+   Jeder Spieler bekommt für das ganze Spiel einen eigenen QR-Code in einer festen Farbe.
+2. **Chef-Rolle rotiert:** Pro Runde ist eine Farbe Chef (Start: Rot, dann Blau, Grün …).
+   Der Chef nimmt das iPad, liest die Frage von der Karte selbst vor und hinterlegt dort verdeckt
+   die **Original-Antwort** (Pflicht – sie wird mit eingemischt). Sein Handy zeigt „Du bist Chef“,
+   er schreibt keine Antwort. Chef lässt sich am iPad auch von Hand umstellen.
+3. **Spieler (Handy):** eigenen farbigen QR-Code scannen (oder Startseite öffnen, Code eingeben,
    Farbe wählen) → Antwort schreiben → „Fertig – abgeben“. Bis zum Mischen kann man sie ändern.
-3. **iPad oben:** zeigt nur, wer fertig ist („Rot ✓ Blau …“) – nie die Texte.
-4. **Alle fertig + Original-Antwort hinterlegt:** 3-Sekunden-Countdown, dann wird automatisch gemischt und gesperrt.
+4. **iPad oben:** zeigt nur, wer fertig ist („👑 Grün · Original ✓ · Rot ✓ · Blau …“) – nie die Texte.
+5. **Alle fertig + Original-Antwort hinterlegt:** 3-Sekunden-Countdown, dann wird automatisch gemischt und gesperrt.
    (Fehlt jemand, geht es auch per Knopf „Jetzt mischen“.)
-5. **Präsentieren:** Antworten erscheinen zufällig nacheinander mit Buchstaben A, B, C …
+6. **Präsentieren:** Antworten erscheinen zufällig nacheinander mit Buchstaben A, B, C …
    und werden vorgelesen. Danach „Wer war's?“ → Farbe des Geräts.
-6. **Neue Runde:** löscht die Antworten, alle Handys springen zurück zum Schreiben.
+7. **Neue Runde:** löscht die Antworten, der nächste Spieler wird Chef, alle Handys springen um.
 
 ## Anleihen bei „Nobody is perfect“
 

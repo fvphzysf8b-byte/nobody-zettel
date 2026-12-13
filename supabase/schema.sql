@@ -1,7 +1,7 @@
 -- Nobody-Zettel: eigenes Schema, getrennt von allem anderen im Projekt.
 -- Die Tabellen sind über die API NICHT erreichbar (Schema nicht freigegeben,
 -- keine Rechte für anon/authenticated). Zugriff nur über die nobody_*-Funktionen.
--- Gesamtstand; eingespielt als Migrationen nobody_zettel_init, _farben, _runden_status, _frage.
+-- Gesamtstand; eingespielt als Migrationen nobody_zettel_init, _farben, _runden_status, _frage, _chef.
 
 create schema if not exists nobody;
 revoke all on schema nobody from public, anon, authenticated;
@@ -11,7 +11,8 @@ create table if not exists nobody.rooms (
   host_hash   text not null,
   round       int  not null default 1,
   locked      boolean not null default false,   -- true, sobald gemischt wurde
-  question    text check (char_length(question) <= 400),   -- Frage der Runde (für die Handys)
+  question    text check (char_length(question) <= 400),   -- Frage der Runde (derzeit ungenutzt)
+  chef        smallint check (chef between 0 and 11),     -- Farbe, die diese Runde Chef ist
   created_at  timestamptz not null default now()
 );
 
@@ -86,6 +87,7 @@ begin
   select * into r from nobody.rooms where code = upper(p_code);
   if not found then raise exception 'Raum nicht gefunden'; end if;
   if r.locked then raise exception 'Runde läuft'; end if;
+  if r.chef = p_color then raise exception 'Du bist Chef'; end if;
   insert into nobody.notes(room, round, body, color) values (r.code, r.round, v_text, p_color)
   on conflict (room, round, color) do update set body = excluded.body, created_at = now();
   return true;
@@ -100,6 +102,7 @@ begin
   select * into r from nobody.rooms where code = upper(p_code);
   if not found then return json_build_object('exists', false); end if;
   return json_build_object('exists', true, 'round', r.round, 'locked', r.locked, 'question', r.question,
+    'chef', r.chef,
     'done', exists (select 1 from nobody.notes where room = r.code and round = r.round and color = p_color));
 end $$;
 
@@ -110,7 +113,7 @@ language plpgsql security definer set search_path = '' as $$
 declare r nobody.rooms;
 begin
   r := nobody.check_host(p_code, p_key);
-  return json_build_object('round', r.round, 'locked', r.locked,
+  return json_build_object('round', r.round, 'locked', r.locked, 'chef', r.chef,
     'ready', coalesce((select json_agg(color order by color) from nobody.notes
                         where room = r.code and round = r.round), '[]'::json));
 end $$;
@@ -138,7 +141,36 @@ begin
   return true;
 end $$;
 
--- Leiter: neue Runde – Antworten löschen, Frage leeren, Sperre aufheben
+-- Leiter: Chef dieser Runde festlegen (eine schon abgegebene Antwort des Chefs fliegt raus)
+create or replace function public.nobody_set_chef(p_code text, p_key text, p_chef int)
+returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare r nobody.rooms;
+begin
+  r := nobody.check_host(p_code, p_key);
+  if p_chef is not null and (p_chef < 0 or p_chef > 11) then raise exception 'Farbe ungültig'; end if;
+  update nobody.rooms set chef = p_chef where code = r.code;
+  if not r.locked then
+    delete from nobody.notes where room = r.code and round = r.round and color = p_chef;
+  end if;
+  return true;
+end $$;
+
+-- Leiter: neue Runde mit neuem Chef (wird von der Seite benutzt)
+create or replace function public.nobody_new_round(p_code text, p_key text, p_chef int)
+returns int
+language plpgsql security definer set search_path = '' as $$
+declare r nobody.rooms;
+begin
+  r := nobody.check_host(p_code, p_key);
+  if p_chef is not null and (p_chef < 0 or p_chef > 11) then raise exception 'Farbe ungültig'; end if;
+  delete from nobody.notes where room = r.code;
+  update nobody.rooms set round = round + 1, locked = false, question = null, chef = p_chef
+   where code = r.code returning round into r.round;
+  return r.round;
+end $$;
+
+-- Leiter: neue Runde – Antworten löschen, Frage leeren, Sperre aufheben (ältere Variante ohne Chef)
 create or replace function public.nobody_reset(p_code text, p_key text)
 returns int
 language plpgsql security definer set search_path = '' as $$
@@ -160,6 +192,8 @@ revoke all on function public.nobody_status(text, text)            from public;
 revoke all on function public.nobody_set_question(text, text, text) from public;
 revoke all on function public.nobody_shuffle(text, text)           from public;
 revoke all on function public.nobody_reset(text, text)             from public;
+revoke all on function public.nobody_set_chef(text, text, int)     from public;
+revoke all on function public.nobody_new_round(text, text, int)    from public;
 grant execute on function public.nobody_create_room()              to anon, authenticated;
 grant execute on function public.nobody_room_exists(text)          to anon, authenticated;
 grant execute on function public.nobody_send(text, text, int)      to anon, authenticated;
@@ -168,3 +202,5 @@ grant execute on function public.nobody_status(text, text)         to anon, auth
 grant execute on function public.nobody_set_question(text, text, text) to anon, authenticated;
 grant execute on function public.nobody_shuffle(text, text)        to anon, authenticated;
 grant execute on function public.nobody_reset(text, text)          to anon, authenticated;
+grant execute on function public.nobody_set_chef(text, text, int)  to anon, authenticated;
+grant execute on function public.nobody_new_round(text, text, int) to anon, authenticated;

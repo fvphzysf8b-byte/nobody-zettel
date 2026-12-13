@@ -45,7 +45,7 @@
   .seg { display: flex; background: #15161a; border-radius: 12px; padding: 4px; gap: 4px; }
   .seg button { flex: 1; padding: 10px; font-size: 16px; background: transparent; color: #a8a8b0; }
   .seg button.on { background: #2f3b5c; color: #fff; }
-  #solIn, #qIn { width: 100%; font: inherit; font-size: 18px; padding: 12px; border-radius: 10px; border: 1px solid #3a3b44;
+  #solIn { width: 100%; font: inherit; font-size: 18px; padding: 12px; border-radius: 10px; border: 1px solid #3a3b44;
            background: #15161a; color: #fff; resize: none; -webkit-user-select: text; user-select: text; }
   .solSet { display: flex; align-items: center; gap: 10px; font-size: 17px; color: #8be3a9; }
   .solSet span { flex: 1; }
@@ -55,8 +55,13 @@
   .step { font-size: 16px; color: #a8a8b0; }
   .step b { color: #f5c542; }
   .step.need b { color: #ff9b9b; }
-  #qShow { color: #c8c8d0; font-size: 22px; font-weight: 600; max-width: 900px; margin-bottom: 18px; overflow-wrap: anywhere; }
-  #qShow small { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: #8a8a94; }
+  #chefPick { display: flex; flex-wrap: wrap; gap: 8px; }
+  #chefPick button { padding: 9px 14px; font-size: 16px; border: 3px solid transparent; opacity: .55; }
+  #chefPick button.on { opacity: 1; border-color: #fff; }
+  #chefPick button.on::before { content: '👑 '; }
+  .nextChef { font-size: 15px; color: #a8a8b0; }
+  .nextChef b { padding: 2px 10px; border-radius: 999px; }
+  #roundTxt { color: #8a8a94; font-size: 16px; margin-bottom: 6px; }
   .st.orig { border-style: dashed; }
 
   /* Countdown */
@@ -144,6 +149,7 @@
 
   <!-- Warten auf Antworten -->
   <main id="lobby" class="hidden">
+    <div id="roundTxt"></div>
     <div class="bigNum"><span id="nReady">0</span><small> / <span id="nPlayers2">0</span></small></div>
     <div class="sub" id="lobbyTxt">fertig</div>
     <div style="height:22px"></div>
@@ -152,13 +158,10 @@
       <button id="toReveal" class="hidden">Alle Antworten der letzten Runde</button>
     </div>
     <div class="panel" id="panel">
-      <div class="step"><b>1.</b> Frage von der Karte – erscheint auf allen Handys</div>
-      <div id="qForm" class="row" style="justify-content:stretch;flex-wrap:nowrap">
-        <textarea id="qIn" rows="2" placeholder="z. B. Was ist ein Schuhspanner?"></textarea>
-        <button id="qSave">An Handys senden</button>
-      </div>
-      <div id="qSet" class="solSet q hidden"><span id="qSetTxt"></span><button id="qEdit">Ändern</button></div>
-      <div class="step need" id="solStep"><b>2.</b> Original-Antwort von der Karte – <b>Pflicht</b>, wird verdeckt eingemischt</div>
+      <div class="step"><b>1.</b> Chef dieser Runde – liest die Frage selbst vor und bedient das iPad</div>
+      <div id="chefPick"></div>
+      <div class="nextChef" id="nextChef"></div>
+      <div class="step need" id="solStep"><b>2.</b> Chef: Original-Antwort von der Karte – <b>Pflicht</b>, wird verdeckt eingemischt</div>
       <div id="solForm" class="row" style="justify-content:stretch;flex-wrap:nowrap">
         <textarea id="solIn" rows="2" placeholder="Original-Antwort eintippen …"></textarea>
         <button id="solSave">Verdeckt hinterlegen</button>
@@ -176,7 +179,6 @@
 
   <!-- Eine Antwort präsentieren -->
   <main id="reader" class="hidden">
-    <div id="qShow" class="hidden"><small>Die Frage</small><span id="qShowTxt"></span></div>
     <div id="letter">A</div>
     <div id="pos"></div>
     <div id="card"></div>
@@ -254,7 +256,7 @@
   let game = JSON.parse(localStorage.getItem(STORE) || 'null');
   // items: [{ t, colors: [..], sol: bool }] – gemischt und nach gleichem Text zusammengefasst
   let items = [], i = 0, shown = new Set(), timer = null, ready = [], locked = false;
-  let autoBlockedFor = null, countdown = null, questionSpoken = false;
+  let autoBlockedFor = null, countdown = null, chef = null, roundNo = null;
 
   const playerUrl = (code, c) => new URL(`./?r=${code}` + (c == null ? '' : `&f=${c}`), location.href).href;
   const hide = (...ids) => ids.forEach(x => $(x).classList.add('hidden'));
@@ -285,7 +287,7 @@
       $('qrGrid').appendChild(card);
     }
     $('linkTxt').textContent = 'Ohne Kamera: ' + playerUrl(game.code).replace(/^https?:\/\//, '') + ' öffnen, Code eingeben, Farbe wählen.';
-    layoutQr(); renderStatus();
+    layoutQr(); renderStatus(); renderChef();
   }
   function layoutQr() {
     if (!game || $('overlay').classList.contains('hidden')) return;
@@ -313,14 +315,43 @@
   // ---------- Wer ist fertig? (nur Farben, nie Texte) ----------
   function expected() {
     const set = new Set([...Array(game.players).keys(), ...ready]);
+    set.delete(chef);                       // der Chef schreibt keine Antwort
     return [...set].sort((a, b) => a - b);
+  }
+  const nextChefOf = c => c == null ? 0 : (c + 1) % game.players;
+  const pill = c => `<b style="background:${COLORS[c].hex};color:${ON_COLOR(c)}">${COLORS[c].name}</b>`;
+
+  // ---------- Chef dieser Runde ----------
+  function renderChef() {
+    $('chefPick').innerHTML = '';
+    for (let c = 0; c < game.players; c++) {
+      const b = document.createElement('button');
+      b.textContent = COLORS[c].name; b.style.background = COLORS[c].hex; b.style.color = ON_COLOR(c);
+      b.classList.toggle('on', c === chef);
+      b.disabled = locked;
+      b.onclick = () => setChef(c);
+      $('chefPick').appendChild(b);
+    }
+    $('nextChef').innerHTML = chef == null ? '' : `Nächste Runde ist Chef: ${pill(nextChefOf(chef))}`;
+    $('roundTxt').innerHTML = (roundNo ? `Runde ${roundNo}` : '') + (chef != null ? ` · 👑 Chef: ${COLORS[chef].name}` : '');
+  }
+  async function setChef(c) {
+    if (c === chef) return;
+    if (ready.includes(c) && !confirm(`${COLORS[c].name} hat schon eine Antwort abgegeben. Als Chef wird sie gelöscht. Trotzdem?`)) return;
+    try {
+      await rpc('nobody_set_chef', { p_code: game.code, p_key: game.key, p_chef: c });
+      chef = c; ready = ready.filter(x => x !== c); autoBlockedFor = null;
+      renderStatus(); renderChef();
+    } catch { $('lobbyErr').textContent = 'Chef konnte nicht gesetzt werden. Nochmal tippen.'; }
   }
   function renderStatus() {
     if (!game) return;
     const orig = game.solution
       ? '<span class="st orig" style="background:#1d3b2a;border-color:#8be3a9;color:#8be3a9">Original ✓</span>'
       : '<span class="st orig wait" style="border-color:#ff9b9b;color:#ff9b9b">Original fehlt</span>';
-    $('status').innerHTML = orig + expected().map(c => {
+    const crown = chef != null
+      ? `<span class="st" style="background:#15161a;border-color:${COLORS[chef].hex};color:#fff">👑 ${COLORS[chef].name}</span>` : '';
+    $('status').innerHTML = crown + orig + expected().map(c => {
       const ok = ready.includes(c), col = COLORS[c];
       return ok
         ? `<span class="st" style="background:${col.hex};border-color:${col.hex};color:${ON_COLOR(c)}">${col.name} ✓</span>`
@@ -343,8 +374,10 @@
     try {
       const s = await rpc('nobody_status', { p_code: game.code, p_key: game.key });
       $('lobbyErr').textContent = '';
-      ready = s.ready; locked = s.locked;
+      const chefChanged = s.chef !== chef || s.round !== roundNo;
+      ready = s.ready; locked = s.locked; chef = s.chef; roundNo = s.round;
       renderStatus();
+      if (chefChanged || !$('lobby').classList.contains('hidden')) renderChef();
       maybeAutoStart();
     } catch (e) {
       if (e.code === '42501') showStart('Das letzte Spiel ist abgelaufen. Starte ein neues.');
@@ -368,11 +401,9 @@
 
   // ---------- Lösung von der Karte (bleibt nur auf diesem iPad) ----------
   function renderSolution() {
-    const has = !!(game && game.solution), hasQ = !!(game && game.question);
+    const has = !!(game && game.solution);
     $('solForm').classList.toggle('hidden', has); $('solSet').classList.toggle('hidden', !has);
     $('solStep').classList.toggle('need', !has);
-    $('qForm').classList.toggle('hidden', hasQ); $('qSet').classList.toggle('hidden', !hasQ);
-    $('qSetTxt').textContent = hasQ ? '✓ Frage: ' + game.question : '';
     renderStatus();
   }
   $('solSave').onclick = () => {
@@ -381,15 +412,6 @@
   };
   $('solEdit').onclick = () => { $('solIn').value = game.solution; game.solution = ''; saveGame(); renderSolution(); $('solIn').focus(); };
 
-  // Frage an die Handys schicken
-  async function sendQuestion(text) {
-    try {
-      await rpc('nobody_set_question', { p_code: game.code, p_key: game.key, p_question: text });
-      game.question = text; saveGame(); renderSolution();
-    } catch { $('lobbyErr').textContent = 'Frage konnte nicht gesendet werden. Nochmal tippen.'; }
-  }
-  $('qSave').onclick = () => { const v = $('qIn').value.trim(); if (!v) { $('qIn').focus(); return; } $('qIn').value = ''; sendQuestion(v); };
-  $('qEdit').onclick = () => { $('qIn').value = game.question; game.question = ''; saveGame(); renderSolution(); $('qIn').focus(); };
 
   // ---------- Modus ----------
   function renderMode() { [...$('mode').children].forEach(b => b.classList.toggle('on', b.dataset.m === game.mode)); }
@@ -416,7 +438,7 @@
       }
       items = shuffle([...groups.values()]);
       if (!items.length) return;
-      i = 0; shown = new Set(); locked = true; questionSpoken = false;
+      i = 0; shown = new Set(); locked = true;
       localStorage.setItem(LAST, JSON.stringify({ code: game.code, items }));
       hide(...MAIN); unhide('reader', 'nav', 'speech');
       show();
@@ -445,8 +467,6 @@
   function show() {
     const it = items[i], last = i === items.length - 1, revealed = shown.has(i);
     stopSpeaking();
-    $('qShowTxt').textContent = game.question || '';
-    $('qShow').classList.toggle('hidden', !game.question);
     $('letter').textContent = LETTERS[i] || i + 1;
     $('pos').textContent = `Antwort ${i + 1} von ${items.length}`;
     $('card').textContent = it.t; $('card').scrollTop = 0;
@@ -454,12 +474,7 @@
     $('prev').disabled = i === 0;
     if (game.mode === 'end') $('next').textContent = last ? 'Fertig – zur Auflösung' : 'Nächste Antwort ›';
     else $('next').textContent = !revealed ? 'Wer war\'s?' : last ? 'Alle Antworten ansehen' : 'Nächste Antwort ›';
-    if (!revealed && synth && $('auto').checked) {
-      let intro = '';
-      if (!questionSpoken && game.question) intro = `Die Frage: ${game.question}. `;
-      questionSpoken = true;
-      speak(`${intro}Antwort ${LETTERS[i] || ''}: ${it.t}`);
-    }
+    if (!revealed && synth && $('auto').checked) speak(`Antwort ${LETTERS[i] || ''}: ${it.t}`);
   }
 
   $('next').onclick = () => {
@@ -504,7 +519,7 @@
     stopSpeaking();
     hide(...MAIN); unhide('lobby');
     $('toReveal').classList.toggle('hidden', !items.length);
-    renderStatus(); renderSolution(); renderMode();
+    renderStatus(); renderSolution(); renderMode(); renderChef();
   }
 
   // ---------- Spiel ----------
@@ -527,17 +542,20 @@
     $('newRoom').disabled = true; $('startErr').textContent = '';
     try {
       const r = await rpc('nobody_create_room');
-      game = { code: r.code, key: r.key, players: 6, mode: 'each', solution: '', question: '' };
-      saveGame(); localStorage.removeItem(LAST); items = []; ready = []; locked = false;
+      game = { code: r.code, key: r.key, players: 6, mode: 'each', solution: '' };
+      saveGame(); localStorage.removeItem(LAST); items = []; ready = []; locked = false; chef = null; roundNo = null;
+      await rpc('nobody_set_chef', { p_code: r.code, p_key: r.key, p_chef: 0 });
+      chef = 0;
       enterGame(true);
     } catch { $('startErr').textContent = 'Keine Verbindung. Internet an?'; }
     $('newRoom').disabled = false;
   };
   $('reset').onclick = async () => {
-    if (!confirm('Neue Runde starten? Die Antworten werden gelöscht, alle Handys springen zurück zum Schreiben. Die Übersicht der letzten Runde bleibt auf dem iPad.')) return;
+    const next = nextChefOf(chef);
+    if (!confirm(`Neue Runde mit ${COLORS[next].name} als Chef starten? Die Antworten werden gelöscht, alle Handys springen zurück zum Schreiben. (Chef lässt sich danach noch ändern.)`)) return;
     try {
-      await rpc('nobody_reset', { p_code: game.code, p_key: game.key });
-      game.solution = ''; game.question = ''; saveGame(); ready = []; locked = false; autoBlockedFor = null;
+      await rpc('nobody_new_round', { p_code: game.code, p_key: game.key, p_chef: next });
+      game.solution = ''; saveGame(); ready = []; locked = false; autoBlockedFor = null; chef = next;
       showLobby(); poll();
     } catch { alert('Hat nicht geklappt. Internet an?'); }
   };
