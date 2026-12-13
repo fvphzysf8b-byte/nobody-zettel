@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zettel abgeben</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; font: 18px/1.4 -apple-system, system-ui, sans-serif;
+         background: #15161a; color: #f2f2f2; display: flex; flex-direction: column;
+         padding: max(20px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); gap: 14px; }
+  h1 { margin: 0; font-size: 26px; display: flex; align-items: baseline; gap: 10px; }
+  h1 small { font-size: 15px; font-weight: 600; color: #f5c542; letter-spacing: 2px; }
+  p { margin: 0; color: #a8a8b0; }
+  textarea, input { width: 100%; font: inherit; font-size: 22px; padding: 14px; border-radius: 14px;
+                    border: 2px solid #33343c; background: #1f2026; color: #fff; }
+  textarea { flex: 1; min-height: 180px; resize: none; }
+  input { text-align: center; font-size: 40px; font-weight: 800; letter-spacing: 10px; text-transform: uppercase; }
+  textarea:focus, input:focus { outline: none; border-color: #f5c542; }
+  button { font: inherit; font-weight: 700; font-size: 22px; padding: 18px; border: 0; border-radius: 14px;
+           background: #f5c542; color: #15161a; }
+  button:disabled { opacity: .5; }
+  .count { text-align: right; font-size: 14px; color: #777; margin-top: -8px; }
+  .msg { display: none; text-align: center; padding: 16px; border-radius: 14px; font-weight: 700; font-size: 19px; }
+  .ok { background: #1d3b2a; color: #8be3a9; }
+  .err { background: #3b1d1d; color: #ff9b9b; }
+  .hidden { display: none !important; }
+  section { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+</style>
+</head>
+<body>
+  <section id="join">
+    <h1>Nobody-Zettel</h1>
+    <p>Gib den Code ein, der auf dem iPad vom Zugleiter steht.</p>
+    <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
+    <button id="go">Mitmachen</button>
+    <div class="msg err" id="joinErr"></div>
+  </section>
+
+  <section id="write" class="hidden">
+    <h1>Dein Zettel <small id="room"></small></h1>
+    <p>Schreib deine Antwort. Niemand sieht, von wem sie kommt.</p>
+    <textarea id="t" maxlength="600" placeholder="Hier tippen …"></textarea>
+    <div class="count"><span id="n">0</span> / 600</div>
+    <button id="send">Abschicken</button>
+    <div class="msg ok" id="ok">✓ Angekommen. Du kannst noch einen schicken.</div>
+    <div class="msg err" id="err"></div>
+  </section>
+
+<script src="api.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  let room = null;
+
+  function showMsg(el, text) { el.textContent = text; el.style.display = 'block'; }
+
+  async function join(code) {
+    code = (code || '').trim().toUpperCase();
+    if (code.length !== 4) { showMsg($('joinErr'), 'Der Code hat 4 Buchstaben.'); return; }
+    $('go').disabled = true; $('joinErr').style.display = 'none';
+    try {
+      if (!await rpc('nobody_room_exists', { p_code: code })) {
+        showMsg($('joinErr'), 'Diesen Code gibt es nicht. Nochmal aufs iPad schauen.');
+      } else {
+        room = code;
+        $('room').textContent = code;
+        $('join').classList.add('hidden'); $('write').classList.remove('hidden');
+        history.replaceState(null, '', '?r=' + code);
+      }
+    } catch { showMsg($('joinErr'), 'Keine Verbindung. Internet an?'); }
+    $('go').disabled = false;
+  }
+
+  $('go').onclick = () => join($('code').value);
+  $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join($('code').value); });
+  $('t').addEventListener('input', () => { $('n').textContent = $('t').value.length; $('ok').style.display = 'none'; });
+
+  $('send').onclick = async () => {
+    const text = $('t').value.trim();
+    if (!text) { $('t').focus(); return; }
+    $('send').disabled = true; $('err').style.display = 'none';
+    try {
+      await rpc('nobody_send', { p_code: room, p_text: text });
+      $('t').value = ''; $('n').textContent = 0; $('ok').style.display = 'block'; $('t').blur();
+    } catch (e) {
+      showMsg($('err'), e.message === 'Raum nicht gefunden'
+        ? 'Das Spiel ist beendet. Neuen Code vom iPad holen.'
+        : 'Hat nicht geklappt. Nochmal versuchen.');
+    }
+    $('send').disabled = false;
+  };
+
+  const fromLink = new URLSearchParams(location.search).get('r');
+  if (fromLink) { $('code').value = fromLink.toUpperCase(); join(fromLink); }
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zettel abgeben</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100dvh; font: 18px/1.4 -apple-system, system-ui, sans-serif;
+         background: #15161a; color: #f2f2f2; display: flex; flex-direction: column;
+         padding: max(20px, env(safe-area-inset-top)) 18px 24px; gap: 14px; }
+  h1 { margin: 0; font-size: 26px; }
+  p { margin: 0; color: #a8a8b0; }
+  textarea { width: 100%; flex: 1; min-height: 180px; resize: none; font: inherit; font-size: 22px;
+             padding: 14px; border-radius: 14px; border: 2px solid #33343c; background: #1f2026; color: #fff; }
+  textarea:focus { outline: none; border-color: #f5c542; }
+  button { font: inherit; font-weight: 700; font-size: 22px; padding: 18px; border: 0; border-radius: 14px;
+           background: #f5c542; color: #15161a; }
+  button:disabled { opacity: .5; }
+  .count { text-align: right; font-size: 14px; color: #777; margin-top: -8px; }
+  #ok { display: none; text-align: center; padding: 18px; border-radius: 14px; background: #1d3b2a;
+        color: #8be3a9; font-weight: 700; font-size: 20px; }
+  #err { display: none; text-align: center; color: #ff8a8a; }
+</style>
+</head>
+<body>
+  <h1>Dein Zettel</h1>
+  <p>Schreib deine Antwort. Niemand sieht, von wem sie kommt.</p>
+  <textarea id="t" maxlength="600" placeholder="Hier tippen …" autofocus></textarea>
+  <div class="count"><span id="n">0</span> / 600</div>
+  <button id="b">Abschicken</button>
+  <div id="ok">✓ Angekommen. Du kannst noch einen schicken.</div>
+  <div id="err"></div>
+<script>
+  const t = document.getElementById('t'), b = document.getElementById('b'),
+        ok = document.getElementById('ok'), err = document.getElementById('err'), n = document.getElementById('n');
+  t.addEventListener('input', () => { n.textContent = t.value.length; ok.style.display = 'none'; });
+  b.addEventListener('click', async () => {
+    const text = t.value.trim();
+    if (!text) { t.focus(); return; }
+    b.disabled = true; err.style.display = 'none';
+    try {
+      const r = await fetch('/api/send', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                                           body: JSON.stringify({ text }) });
+      if (!r.ok) throw new Error();
+      t.value = ''; n.textContent = 0; ok.style.display = 'block'; t.blur();
+    } catch {
+      err.textContent = 'Hat nicht geklappt – bist du im selben WLAN? Nochmal versuchen.';
+      err.style.display = 'block';
+    }
+    b.disabled = false;
+  });
+</script>
+</body>
+</html>

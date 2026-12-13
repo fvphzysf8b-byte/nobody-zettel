@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Zugleiter</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 20px/1.4 -apple-system, system-ui, sans-serif; background: #15161a; color: #f2f2f2;
+         display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; gap: 16px; padding: max(14px, env(safe-area-inset-top)) 22px 14px;
+           border-bottom: 1px solid #2a2b31; }
+  header .grow { flex: 1; }
+  .code { font-size: 15px; color: #a8a8b0; }
+  .code b { color: #f5c542; font-size: 30px; letter-spacing: 4px; margin-left: 6px; }
+  button { font: inherit; font-weight: 700; padding: 14px 22px; border: 0; border-radius: 12px;
+           background: #2c2d35; color: #f2f2f2; }
+  button.main { background: #f5c542; color: #15161a; }
+  button.danger { background: #3b1d1d; color: #ff9b9b; }
+  button:disabled { opacity: .35; }
+  main { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+         padding: 24px 40px; text-align: center; min-height: 0; }
+  .big { font-size: 120px; font-weight: 800; line-height: 1; color: #f5c542; }
+  .sub { color: #a8a8b0; font-size: 24px; margin-top: 10px; }
+  #card { font-size: clamp(30px, 5.2vw, 64px); font-weight: 600; line-height: 1.3; max-width: 100%;
+          overflow-wrap: anywhere; white-space: pre-wrap; overflow: auto; -webkit-user-select: text; user-select: text; }
+  #pos { color: #a8a8b0; font-size: 22px; margin-bottom: 22px; }
+  nav { display: flex; gap: 14px; padding: 16px 22px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid #2a2b31; }
+  nav button { flex: 1; font-size: 26px; padding: 22px; }
+  #late { display: none; color: #f5c542; font-size: 16px; }
+  #qrSmall { width: 64px; height: 64px; background: #fff; border-radius: 8px; padding: 4px; cursor: pointer; }
+  #qrSmall svg, #qrBig svg { width: 100%; height: 100%; display: block; }
+  #overlay { position: fixed; inset: 0; background: rgba(10,10,12,.96); display: flex; flex-direction: column;
+             align-items: center; justify-content: center; gap: 22px; z-index: 10; }
+  #qrBig { width: min(70vw, 60vh); aspect-ratio: 1; background: #fff; padding: 18px; border-radius: 20px; }
+  #overlay .code b { font-size: 64px; letter-spacing: 12px; }
+  #overlay .link { color: #a8a8b0; font-size: 16px; -webkit-user-select: text; user-select: text; }
+  .hidden { display: none !important; }
+  .err { color: #ff9b9b; margin-top: 18px; }
+</style>
+</head>
+<body>
+  <!-- Startbildschirm ohne Raum -->
+  <main id="start">
+    <div style="font-size:44px;font-weight:800">Nobody-Zettel</div>
+    <div class="sub">Zugleiter-Ansicht fürs iPad</div>
+    <div style="height:36px"></div>
+    <button class="main" id="newRoom" style="font-size:30px;padding:24px 48px">Neues Spiel starten</button>
+    <div class="err" id="startErr"></div>
+  </main>
+
+  <header id="head" class="hidden">
+    <div id="qrSmall" title="QR-Code groß zeigen"></div>
+    <div class="code grow">Code<b id="codeTxt"></b></div>
+    <span id="late"></span>
+    <button class="danger" id="reset">Neue Runde</button>
+  </header>
+
+  <main id="lobby" class="hidden">
+    <div class="big" id="count">0</div>
+    <div class="sub">Zettel eingegangen</div>
+    <div style="height:36px"></div>
+    <button class="main" id="mix" style="font-size:30px;padding:24px 48px" disabled>Mischen &amp; lesen</button>
+    <div style="height:28px"></div>
+    <button id="showQr">QR-Code für die Spieler zeigen</button>
+    <div class="err" id="lobbyErr"></div>
+  </main>
+
+  <main id="reader" class="hidden">
+    <div id="pos"></div>
+    <div id="card"></div>
+  </main>
+
+  <nav id="nav" class="hidden">
+    <button id="prev">‹ Zurück</button>
+    <button id="lobbyBtn">Übersicht</button>
+    <button class="main" id="next">Weiter ›</button>
+  </nav>
+
+  <div id="overlay" class="hidden">
+    <div class="code">Mit dem Handy scannen – oder Code eingeben:<br><b id="codeBig"></b></div>
+    <div id="qrBig"></div>
+    <div class="link" id="linkTxt"></div>
+    <div style="display:flex;gap:14px">
+      <button class="main" id="closeQr">Fertig</button>
+      <button class="danger" id="endGame">Spiel beenden</button>
+    </div>
+  </div>
+
+<script src="api.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+  const $ = id => document.getElementById(id);
+  const STORE = 'nobody-zettel-raum';
+  let game = JSON.parse(localStorage.getItem(STORE) || 'null');
+  let items = [], i = 0, mixedCount = 0, round = null, timer = null;
+
+  const playerUrl = code => new URL('./?r=' + code, location.href).href;
+  const hide = (...ids) => ids.forEach(x => $(x).classList.add('hidden'));
+  const unhide = (...ids) => ids.forEach(x => $(x).classList.remove('hidden'));
+
+  function qrSvg(text) {
+    if (typeof qrcode !== 'function') return '';
+    const q = qrcode(0, 'M'); q.addData(text); q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  }
+
+  function showStart(msg) {
+    clearInterval(timer); game = null; localStorage.removeItem(STORE);
+    hide('head', 'lobby', 'reader', 'nav', 'overlay'); unhide('start');
+    $('startErr').textContent = msg || '';
+  }
+
+  function enterGame(showQr) {
+    const url = playerUrl(game.code);
+    $('codeTxt').textContent = game.code; $('codeBig').textContent = game.code;
+    $('linkTxt').textContent = url.replace(/^https?:\/\//, '');
+    const svg = qrSvg(url);
+    $('qrSmall').innerHTML = svg; $('qrBig').innerHTML = svg;
+    $('qrSmall').style.display = svg ? '' : 'none'; $('qrBig').style.display = svg ? '' : 'none';
+    hide('start'); unhide('head'); showLobby();
+    if (showQr) unhide('overlay');
+    poll(); clearInterval(timer); timer = setInterval(poll, 2000);
+  }
+
+  async function poll() {
+    if (!game) return;
+    try {
+      const s = await rpc('nobody_status', { p_code: game.code, p_key: game.key });
+      $('lobbyErr').textContent = '';
+      $('count').textContent = s.count;
+      $('mix').disabled = s.count === 0;
+      if (round !== null && s.round !== round) showLobby();
+      round = s.round;
+      const extra = s.count - mixedCount;
+      const reading = !$('reader').classList.contains('hidden');
+      $('late').style.display = reading && extra > 0 ? 'inline' : 'none';
+      $('late').textContent = `+${extra} neu – Übersicht → neu mischen`;
+    } catch (e) {
+      if (e.code === '42501') showStart('Das letzte Spiel ist abgelaufen. Starte ein neues.');
+      else $('lobbyErr').textContent = 'Keine Verbindung – versuche es weiter …';
+    }
+  }
+
+  function show() {
+    $('card').textContent = items[i];
+    $('pos').textContent = `Zettel ${i + 1} von ${items.length}`;
+    $('prev').disabled = i === 0;
+    $('next').textContent = i === items.length - 1 ? 'Fertig ✓' : 'Weiter ›';
+    $('card').scrollTop = 0;
+  }
+
+  function showLobby() { hide('reader', 'nav'); unhide('lobby'); $('late').style.display = 'none'; }
+
+  $('newRoom').onclick = async () => {
+    $('newRoom').disabled = true; $('startErr').textContent = '';
+    try {
+      const r = await rpc('nobody_create_room');
+      game = { code: r.code, key: r.key };
+      localStorage.setItem(STORE, JSON.stringify(game));
+      items = []; mixedCount = 0; round = null; $('mix').textContent = 'Mischen & lesen';
+      enterGame(true);
+    } catch { $('startErr').textContent = 'Keine Verbindung. Internet an?'; }
+    $('newRoom').disabled = false;
+  };
+
+  $('mix').onclick = async () => {
+    $('mix').disabled = true;
+    try {
+      items = await rpc('nobody_shuffle', { p_code: game.code, p_key: game.key });
+      mixedCount = items.length; i = 0;
+      if (items.length) {
+        hide('lobby'); unhide('reader', 'nav');
+        $('mix').textContent = 'Neu mischen & lesen';
+        show();
+      }
+    } catch { $('lobbyErr').textContent = 'Mischen hat nicht geklappt. Nochmal tippen.'; }
+    $('mix').disabled = false;
+  };
+  $('next').onclick = () => { if (i < items.length - 1) { i++; show(); } else showLobby(); };
+  $('prev').onclick = () => { if (i > 0) { i--; show(); } };
+  $('lobbyBtn').onclick = showLobby;
+  $('reset').onclick = async () => {
+    if (!confirm('Alle Zettel löschen und neue Runde starten? Der Code bleibt gleich.')) return;
+    try {
+      await rpc('nobody_reset', { p_code: game.code, p_key: game.key });
+      items = []; mixedCount = 0; $('mix').textContent = 'Mischen & lesen';
+      showLobby(); poll();
+    } catch { alert('Hat nicht geklappt. Internet an?'); }
+  };
+  $('qrSmall').onclick = $('showQr').onclick = () => unhide('overlay');
+  $('closeQr').onclick = () => hide('overlay');
+  $('endGame').onclick = () => {
+    if (confirm('Spiel beenden? Danach gibt es einen neuen Code.')) showStart();
+  };
+
+  // Wischen und Pfeiltasten
+  let sx = null;
+  $('reader').addEventListener('touchstart', e => sx = e.touches[0].clientX, { passive: true });
+  $('reader').addEventListener('touchend', e => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx; sx = null;
+    if (dx < -60) $('next').click(); else if (dx > 60) $('prev').click();
+  });
+  document.addEventListener('keydown', e => {
+    if ($('reader').classList.contains('hidden')) return;
+    if (e.key === 'ArrowRight' || e.key === ' ') $('next').click();
+    if (e.key === 'ArrowLeft') $('prev').click();
+  });
+
+  if (game) enterGame(false); else showStart();
+</script>
+</body>
+</html>
