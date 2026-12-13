@@ -11,13 +11,13 @@
          background: #15161a; color: #f2f2f2; display: flex; flex-direction: column;
          padding: max(20px, env(safe-area-inset-top)) 18px max(24px, env(safe-area-inset-bottom)); gap: 14px; }
   h1 { margin: 0; font-size: 26px; display: flex; align-items: baseline; gap: 10px; }
-  h1 small { font-size: 15px; font-weight: 600; color: #f5c542; letter-spacing: 2px; }
+  h1 small { font-size: 15px; font-weight: 600; color: #a8a8b0; letter-spacing: 2px; }
   p { margin: 0; color: #a8a8b0; }
   textarea, input { width: 100%; font: inherit; font-size: 22px; padding: 14px; border-radius: 14px;
                     border: 2px solid #33343c; background: #1f2026; color: #fff; }
-  textarea { flex: 1; min-height: 180px; resize: none; }
+  textarea { flex: 1; min-height: 160px; resize: none; }
   input { text-align: center; font-size: 40px; font-weight: 800; letter-spacing: 10px; text-transform: uppercase; }
-  textarea:focus, input:focus { outline: none; border-color: #f5c542; }
+  textarea:focus, input:focus { outline: none; border-color: var(--me, #f5c542); }
   button { font: inherit; font-weight: 700; font-size: 22px; padding: 18px; border: 0; border-radius: 14px;
            background: #f5c542; color: #15161a; }
   button:disabled { opacity: .5; }
@@ -27,20 +27,31 @@
   .err { background: #3b1d1d; color: #ff9b9b; }
   .hidden { display: none !important; }
   section { display: flex; flex-direction: column; gap: 14px; flex: 1; }
+  #badge { border-radius: 14px; padding: 14px 18px; font-size: 24px; font-weight: 800; text-align: center; }
+  #badge span { display: block; font-size: 14px; font-weight: 600; opacity: .85; }
+  .colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .colors button { font-size: 18px; padding: 18px 6px; border: 3px solid transparent; }
 </style>
 </head>
 <body>
   <section id="join">
     <h1>Nobody-Zettel</h1>
-    <p>Gib den Code ein, der auf dem iPad vom Zugleiter steht.</p>
+    <p>Scanne deinen farbigen QR-Code am iPad – oder gib den Code ein, der dort steht.</p>
     <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD">
-    <button id="go">Mitmachen</button>
+    <button id="go">Weiter</button>
     <div class="msg err" id="joinErr"></div>
   </section>
 
+  <section id="pick" class="hidden">
+    <h1>Welche Farbe bist du?</h1>
+    <p>Nimm die Farbe deines QR-Codes. Am Ende wird damit aufgelöst, welcher Zettel von wem war.</p>
+    <div class="colors" id="colors"></div>
+  </section>
+
   <section id="write" class="hidden">
+    <div id="badge"></div>
     <h1>Dein Zettel <small id="room"></small></h1>
-    <p>Schreib deine Antwort. Niemand sieht, von wem sie kommt.</p>
+    <p>Beim Vorlesen bleibt es anonym. Erst bei der Auflösung sieht man deine Farbe.</p>
     <textarea id="t" maxlength="600" placeholder="Hier tippen …"></textarea>
     <div class="count"><span id="n">0</span> / 600</div>
     <button id="send">Abschicken</button>
@@ -51,26 +62,46 @@
 <script src="api.js"></script>
 <script>
   const $ = id => document.getElementById(id);
-  let room = null;
+  let room = null, color = null;
 
   function showMsg(el, text) { el.textContent = text; el.style.display = 'block'; }
+  function only(id) { ['join', 'pick', 'write'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
 
-  async function join(code) {
+  function startWriting(c) {
+    color = c;
+    const col = COLORS[c];
+    $('badge').innerHTML = `Du bist ${col.name.toUpperCase()}<span>Spielerfarbe</span>`;
+    $('badge').style.background = col.hex; $('badge').style.color = ON_COLOR(c);
+    document.documentElement.style.setProperty('--me', col.hex);
+    $('send').style.background = col.hex; $('send').style.color = ON_COLOR(c);
+    $('room').textContent = room;
+    history.replaceState(null, '', `?r=${room}&f=${c}`);
+    only('write');
+  }
+
+  async function join(code, c) {
     code = (code || '').trim().toUpperCase();
     if (code.length !== 4) { showMsg($('joinErr'), 'Der Code hat 4 Buchstaben.'); return; }
     $('go').disabled = true; $('joinErr').style.display = 'none';
     try {
       if (!await rpc('nobody_room_exists', { p_code: code })) {
+        only('join');
         showMsg($('joinErr'), 'Diesen Code gibt es nicht. Nochmal aufs iPad schauen.');
       } else {
         room = code;
-        $('room').textContent = code;
-        $('join').classList.add('hidden'); $('write').classList.remove('hidden');
-        history.replaceState(null, '', '?r=' + code);
+        if (Number.isInteger(c) && COLORS[c]) startWriting(c);
+        else { history.replaceState(null, '', '?r=' + code); only('pick'); }
       }
-    } catch { showMsg($('joinErr'), 'Keine Verbindung. Internet an?'); }
+    } catch { only('join'); showMsg($('joinErr'), 'Keine Verbindung. Internet an?'); }
     $('go').disabled = false;
   }
+
+  COLORS.forEach((col, c) => {
+    const b = document.createElement('button');
+    b.textContent = col.name; b.style.background = col.hex; b.style.color = ON_COLOR(c);
+    b.onclick = () => startWriting(c);
+    $('colors').appendChild(b);
+  });
 
   $('go').onclick = () => join($('code').value);
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join($('code').value); });
@@ -81,7 +112,7 @@
     if (!text) { $('t').focus(); return; }
     $('send').disabled = true; $('err').style.display = 'none';
     try {
-      await rpc('nobody_send', { p_code: room, p_text: text });
+      await rpc('nobody_send', { p_code: room, p_text: text, p_color: color });
       $('t').value = ''; $('n').textContent = 0; $('ok').style.display = 'block'; $('t').blur();
     } catch (e) {
       showMsg($('err'), e.message === 'Raum nicht gefunden'
@@ -91,8 +122,10 @@
     $('send').disabled = false;
   };
 
-  const fromLink = new URLSearchParams(location.search).get('r');
-  if (fromLink) { $('code').value = fromLink.toUpperCase(); join(fromLink); }
+  const q = new URLSearchParams(location.search);
+  const fromLink = q.get('r');
+  const f = q.get('f') === null ? null : parseInt(q.get('f'), 10);
+  if (fromLink) { $('code').value = fromLink.toUpperCase(); join(fromLink, f); }
 </script>
 </body>
 </html>

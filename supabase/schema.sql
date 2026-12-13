@@ -17,6 +17,7 @@ create table if not exists nobody.notes (
   room        text not null references nobody.rooms(code) on delete cascade,
   round       int  not null,
   body        text not null check (char_length(body) between 1 and 600),
+  color       smallint check (color between 0 and 11),   -- Farbe des QR-Codes (0–11), null = ohne
   created_at  timestamptz not null default now()
 );
 create index if not exists notes_room_round on nobody.notes(room, round);
@@ -70,19 +71,20 @@ language sql security definer set search_path = '' stable as $$
   select exists (select 1 from nobody.rooms where code = upper(p_code));
 $$;
 
--- Spieler: Zettel abschicken
-create or replace function public.nobody_send(p_code text, p_text text)
+-- Spieler: Zettel abschicken (mit Farbe des QR-Codes)
+create or replace function public.nobody_send(p_code text, p_text text, p_color int default null)
 returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare r nobody.rooms; v_text text := left(btrim(coalesce(p_text, '')), 600);
 begin
   if v_text = '' then raise exception 'Leer'; end if;
+  if p_color is not null and (p_color < 0 or p_color > 11) then raise exception 'Farbe ungültig'; end if;
   select * into r from nobody.rooms where code = upper(p_code);
   if not found then raise exception 'Raum nicht gefunden'; end if;
   if (select count(*) from nobody.notes where room = r.code) >= 300 then
     raise exception 'Raum voll';
   end if;
-  insert into nobody.notes(room, round, body) values (r.code, r.round, v_text);
+  insert into nobody.notes(room, round, body, color) values (r.code, r.round, v_text, p_color);
   return true;
 end $$;
 
@@ -97,14 +99,14 @@ begin
     'count', (select count(*) from nobody.notes where room = r.code and round = r.round));
 end $$;
 
--- Leiter: gemischte Zettel holen
+-- Leiter: gemischte Zettel holen, jeweils {t: Text, c: Farbe}
 create or replace function public.nobody_shuffle(p_code text, p_key text)
 returns json
 language plpgsql security definer set search_path = '' as $$
 declare r nobody.rooms;
 begin
   r := nobody.check_host(p_code, p_key);
-  return coalesce((select json_agg(body order by random())
+  return coalesce((select json_agg(json_build_object('t', body, 'c', color) order by random())
                      from nobody.notes where room = r.code and round = r.round), '[]'::json);
 end $$;
 
@@ -123,13 +125,13 @@ end $$;
 -- Rechte: nur die nobody_*-Funktionen sind öffentlich aufrufbar
 revoke all on function public.nobody_create_room()            from public;
 revoke all on function public.nobody_room_exists(text)        from public;
-revoke all on function public.nobody_send(text, text)         from public;
+revoke all on function public.nobody_send(text, text, int)         from public;
 revoke all on function public.nobody_status(text, text)       from public;
 revoke all on function public.nobody_shuffle(text, text)      from public;
 revoke all on function public.nobody_reset(text, text)        from public;
 grant execute on function public.nobody_create_room()         to anon, authenticated;
 grant execute on function public.nobody_room_exists(text)     to anon, authenticated;
-grant execute on function public.nobody_send(text, text)      to anon, authenticated;
+grant execute on function public.nobody_send(text, text, int)      to anon, authenticated;
 grant execute on function public.nobody_status(text, text)    to anon, authenticated;
 grant execute on function public.nobody_shuffle(text, text)   to anon, authenticated;
 grant execute on function public.nobody_reset(text, text)     to anon, authenticated;

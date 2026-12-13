@@ -18,3 +18,21 @@ async function rpc(fn, args) {
   }
   return data;
 }
+
+// Spielerfarben: jede Farbe hat ihren eigenen QR-Code. Index = Wert in der Datenbank.
+const COLORS = [
+  { name: 'Rot',     hex: '#e53935' },
+  { name: 'Blau',    hex: '#1e88e5' },
+  { name: 'Grün',    hex: '#43a047' },
+  { name: 'Gelb',    hex: '#fdd835' },
+  { name: 'Orange',  hex: '#fb8c00' },
+  { name: 'Lila',    hex: '#8e24aa' },
+  { name: 'Pink',    hex: '#ec407a' },
+  { name: 'Türkis',  hex: '#00acc1' },
+  { name: 'Braun',   hex: '#8d6e63' },
+  { name: 'Hellgrün',hex: '#c0ca33' },
+  { name: 'Grau',    hex: '#9e9e9e' },
+  { name: 'Weiß',    hex: '#f5f5f5' },
+];
+// Schriftfarbe, die auf der jeweiligen Farbe lesbar ist
+const ON_COLOR = c => [3, 9, 11].includes(c) ? '#15161a' : '#ffffff';

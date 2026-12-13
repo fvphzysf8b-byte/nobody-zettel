@@ -25,21 +25,57 @@
          padding: 24px 40px; text-align: center; min-height: 0; }
   .big { font-size: 120px; font-weight: 800; line-height: 1; color: #f5c542; }
   .sub { color: #a8a8b0; font-size: 24px; margin-top: 10px; }
+  .row { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
   #card { font-size: clamp(30px, 5.2vw, 64px); font-weight: 600; line-height: 1.3; max-width: 100%;
           overflow-wrap: anywhere; white-space: pre-wrap; overflow: auto; -webkit-user-select: text; user-select: text; }
   #pos { color: #a8a8b0; font-size: 22px; margin-bottom: 22px; }
   nav { display: flex; gap: 14px; padding: 16px 22px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid #2a2b31; }
   nav button { flex: 1; font-size: 26px; padding: 22px; }
   #late { display: none; color: #f5c542; font-size: 16px; }
-  #qrSmall { width: 64px; height: 64px; background: #fff; border-radius: 8px; padding: 4px; cursor: pointer; }
-  #qrSmall svg, #qrBig svg { width: 100%; height: 100%; display: block; }
-  #overlay { position: fixed; inset: 0; background: rgba(10,10,12,.96); display: flex; flex-direction: column;
-             align-items: center; justify-content: center; gap: 22px; z-index: 10; }
-  #qrBig { width: min(70vw, 60vh); aspect-ratio: 1; background: #fff; padding: 18px; border-radius: 20px; }
-  #overlay .code b { font-size: 64px; letter-spacing: 12px; }
-  #overlay .link { color: #a8a8b0; font-size: 16px; -webkit-user-select: text; user-select: text; }
   .hidden { display: none !important; }
   .err { color: #ff9b9b; margin-top: 18px; }
+
+  /* QR-Knopf im Kopf: farbige Punkte */
+  #qrBtn { display: flex; align-items: center; gap: 10px; padding: 10px 16px; font-size: 16px; }
+  #qrBtn .dots { display: grid; grid-template-columns: repeat(3, 10px); gap: 3px; }
+  #qrBtn .dots i { width: 10px; height: 10px; border-radius: 50%; display: block; }
+
+  /* QR-Übersicht */
+  #overlay { position: fixed; inset: 0; background: #0e0e11; display: flex; flex-direction: column;
+             padding: max(16px, env(safe-area-inset-top)) 20px 16px; gap: 14px; z-index: 10; overflow: auto; }
+  .ovTop { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .ovTop .code b { font-size: 36px; }
+  .stepper { display: flex; align-items: center; gap: 10px; color: #c8c8d0; font-size: 17px; }
+  .stepper button { width: 48px; height: 48px; padding: 0; font-size: 26px; }
+  .stepper b { min-width: 30px; text-align: center; font-size: 24px; color: #fff; }
+  #qrGrid { display: grid; gap: 14px; justify-content: center; align-content: start; }
+  .qrCard { border-radius: 16px; padding: 8px 8px 6px; display: flex; flex-direction: column; align-items: center;
+            gap: 4px; font-weight: 800; cursor: pointer; }
+  .qrCard .qr { background: #fff; padding: 8px; border-radius: 10px; width: 100%; aspect-ratio: 1; }
+  .qrCard .qr svg { width: 100%; height: 100%; display: block; }
+  .qrCard span { font-size: 20px; letter-spacing: .5px; }
+  .hint { color: #8a8a94; font-size: 15px; text-align: center; }
+
+  /* Ein Code groß (zum Herumreichen) */
+  #qrOne { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center;
+           justify-content: center; gap: 18px; padding: 24px; }
+  #qrOne .qr { background: #fff; padding: 18px; border-radius: 20px; width: min(80vw, 62vh); aspect-ratio: 1; }
+  #qrOne .qr svg { width: 100%; height: 100%; display: block; }
+  #qrOne .name { font-size: 56px; font-weight: 900; }
+
+  /* Auflösung */
+  #reveal { justify-content: flex-start; overflow: auto; padding-top: 30px; }
+  #revealCover { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  #revealList { width: min(900px, 100%); display: flex; flex-direction: column; gap: 12px; text-align: left; }
+  .rv { display: flex; align-items: stretch; gap: 0; border-radius: 14px; overflow: hidden; background: #1f2026; }
+  .rv .chip { min-width: 130px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+              font-weight: 800; font-size: 20px; padding: 12px; }
+  .rv .chip small { font-size: 13px; font-weight: 600; opacity: .8; }
+  .rv .txt { padding: 14px 18px; font-size: 22px; overflow-wrap: anywhere; white-space: pre-wrap; flex: 1;
+             -webkit-user-select: text; user-select: text; }
+  #tally { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 4px 0 18px; }
+  #tally span { border-radius: 999px; padding: 6px 14px; font-size: 16px; font-weight: 700; }
+
   #speech { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px;
             padding: 12px 22px; border-top: 1px solid #2a2b31; font-size: 17px; }
   #speak { font-size: 22px; padding: 14px 28px; background: #2f3b5c; color: #cfe0ff; min-width: 190px; }
@@ -61,7 +97,7 @@
   </main>
 
   <header id="head" class="hidden">
-    <div id="qrSmall" title="QR-Code groß zeigen"></div>
+    <button id="qrBtn" title="QR-Codes zeigen"><span class="dots" id="dots"></span>QR-Codes</button>
     <div class="code grow">Code<b id="codeTxt"></b></div>
     <span id="late"></span>
     <button class="danger" id="reset">Neue Runde</button>
@@ -72,14 +108,34 @@
     <div class="sub">Zettel eingegangen</div>
     <div style="height:36px"></div>
     <button class="main" id="mix" style="font-size:30px;padding:24px 48px" disabled>Mischen &amp; lesen</button>
-    <div style="height:28px"></div>
-    <button id="showQr">QR-Code für die Spieler zeigen</button>
+    <div style="height:24px"></div>
+    <div class="row">
+      <button id="showQr">QR-Codes für die Spieler</button>
+      <button id="toReveal" class="hidden">Auflösung zeigen</button>
+    </div>
     <div class="err" id="lobbyErr"></div>
   </main>
 
   <main id="reader" class="hidden">
     <div id="pos"></div>
     <div id="card"></div>
+  </main>
+
+  <main id="reveal" class="hidden">
+    <div id="revealCover">
+      <div style="font-size:40px;font-weight:800">Alle Zettel gelesen</div>
+      <div class="sub">Wer hat was geschrieben?</div>
+      <div style="height:30px"></div>
+      <button class="main" id="doReveal" style="font-size:30px;padding:24px 48px">Auflösen</button>
+    </div>
+    <div id="revealBody" class="hidden" style="width:100%;display:flex;flex-direction:column;align-items:center">
+      <div style="font-size:34px;font-weight:800;margin-bottom:8px">Auflösung</div>
+      <div id="tally"></div>
+      <div id="revealList"></div>
+    </div>
+    <div style="height:24px;flex:none"></div>
+    <button id="revealBack" style="flex:none">Zur Übersicht</button>
+    <div style="height:24px;flex:none"></div>
   </main>
 
   <div id="speech" class="hidden">
@@ -100,13 +156,24 @@
   </nav>
 
   <div id="overlay" class="hidden">
-    <div class="code">Mit dem Handy scannen – oder Code eingeben:<br><b id="codeBig"></b></div>
-    <div id="qrBig"></div>
-    <div class="link" id="linkTxt"></div>
-    <div style="display:flex;gap:14px">
+    <div class="ovTop">
+      <div class="code">Code<b id="codeBig"></b></div>
+      <div class="stepper">Spieler
+        <button id="minus" aria-label="weniger Spieler">−</button><b id="nPlayers"></b><button id="plus" aria-label="mehr Spieler">+</button>
+      </div>
+      <div style="flex:1"></div>
       <button class="main" id="closeQr">Fertig</button>
       <button class="danger" id="endGame">Spiel beenden</button>
     </div>
+    <div class="hint">Jeder scannt <b>seinen eigenen</b> farbigen Code und merkt sich seine Farbe. Antippen zeigt einen Code groß.</div>
+    <div id="qrGrid"></div>
+    <div class="hint" id="linkTxt"></div>
+  </div>
+
+  <div id="qrOne" class="hidden">
+    <div class="name" id="oneName"></div>
+    <div class="qr" id="oneQr"></div>
+    <div style="font-size:18px;opacity:.85">Tippen zum Schließen</div>
   </div>
 
 <script src="api.js"></script>
@@ -114,12 +181,15 @@
 <script>
   const $ = id => document.getElementById(id);
   const STORE = 'nobody-zettel-raum';
+  const LAST = 'nobody-zettel-letzte-runde';
   let game = JSON.parse(localStorage.getItem(STORE) || 'null');
   let items = [], i = 0, mixedCount = 0, round = null, timer = null;
 
-  const playerUrl = code => new URL('./?r=' + code, location.href).href;
+  const playerUrl = (code, c) => new URL(`./?r=${code}` + (c == null ? '' : `&f=${c}`), location.href).href;
   const hide = (...ids) => ids.forEach(x => $(x).classList.add('hidden'));
   const unhide = (...ids) => ids.forEach(x => $(x).classList.remove('hidden'));
+  const MAIN = ['lobby', 'reader', 'reveal', 'nav', 'speech'];
+  const saveGame = () => localStorage.setItem(STORE, JSON.stringify(game));
 
   function qrSvg(text) {
     if (typeof qrcode !== 'function') return '';
@@ -127,21 +197,69 @@
     return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
   }
 
+  // ---- QR-Codes, eine Farbe pro Spieler ----
+  function renderQr() {
+    const n = game.players;
+    $('nPlayers').textContent = n;
+    $('minus').disabled = n <= 2; $('plus').disabled = n >= COLORS.length;
+    $('dots').innerHTML = COLORS.slice(0, Math.min(n, 9)).map(c => `<i style="background:${c.hex}"></i>`).join('');
+    const grid = $('qrGrid');
+    grid.innerHTML = '';
+    for (let c = 0; c < n; c++) {
+      const col = COLORS[c];
+      const card = document.createElement('div');
+      card.className = 'qrCard';
+      card.style.background = col.hex; card.style.color = ON_COLOR(c);
+      card.innerHTML = `<span>${col.name}</span><div class="qr">${qrSvg(playerUrl(game.code, c))}</div>`;
+      card.onclick = () => showOne(c);
+      grid.appendChild(card);
+    }
+    $('linkTxt').textContent = 'Ohne Kamera: ' + playerUrl(game.code).replace(/^https?:\/\//, '') + ' öffnen, Code eingeben, Farbe wählen.';
+    layoutQr();
+  }
+
+  // Codes so groß wie möglich, ohne dass man scrollen muss
+  function layoutQr() {
+    if (!game || $('overlay').classList.contains('hidden')) return;
+    const n = game.players, W = window.innerWidth - 40, H = window.innerHeight - 190;
+    let best = { size: 0, cols: n };
+    for (let cols = 1; cols <= n; cols++) {
+      const rows = Math.ceil(n / cols);
+      const size = Math.min((W - (cols - 1) * 14) / cols, (H - (rows - 1) * 14) / rows - 34);
+      if (size > best.size) best = { size, cols };
+    }
+    const s = Math.max(120, Math.floor(best.size));
+    $('qrGrid').style.gridTemplateColumns = `repeat(${best.cols}, ${s}px)`;
+  }
+  window.addEventListener('resize', layoutQr);
+
+  function showOne(c) {
+    const col = COLORS[c];
+    $('qrOne').style.background = col.hex; $('qrOne').style.color = ON_COLOR(c);
+    $('oneName').textContent = col.name;
+    $('oneQr').innerHTML = qrSvg(playerUrl(game.code, c));
+    unhide('qrOne');
+  }
+  $('qrOne').onclick = () => hide('qrOne');
+  function openQr() { unhide('overlay'); renderQr(); }
+
+  $('minus').onclick = () => { game.players = Math.max(2, game.players - 1); saveGame(); renderQr(); };
+  $('plus').onclick = () => { game.players = Math.min(COLORS.length, game.players + 1); saveGame(); renderQr(); };
+
   function showStart(msg) {
-    clearInterval(timer); game = null; localStorage.removeItem(STORE);
-    hide('head', 'lobby', 'reader', 'nav', 'speech', 'overlay'); unhide('start');
+    clearInterval(timer); game = null; localStorage.removeItem(STORE); localStorage.removeItem(LAST);
+    hide('head', 'overlay', 'qrOne', ...MAIN); unhide('start');
     $('startErr').textContent = msg || '';
   }
 
   function enterGame(showQr) {
-    const url = playerUrl(game.code);
+    game.players = game.players || 6;
     $('codeTxt').textContent = game.code; $('codeBig').textContent = game.code;
-    $('linkTxt').textContent = url.replace(/^https?:\/\//, '');
-    const svg = qrSvg(url);
-    $('qrSmall').innerHTML = svg; $('qrBig').innerHTML = svg;
-    $('qrSmall').style.display = svg ? '' : 'none'; $('qrBig').style.display = svg ? '' : 'none';
+    const last = JSON.parse(localStorage.getItem(LAST) || 'null');
+    if (last && last.code === game.code) { items = last.items; mixedCount = items.length; }
     hide('start'); unhide('head'); showLobby();
-    if (showQr) unhide('overlay');
+    renderQr();
+    if (showQr) openQr();
     poll(); clearInterval(timer); timer = setInterval(poll, 2000);
   }
 
@@ -152,7 +270,6 @@
       $('lobbyErr').textContent = '';
       $('count').textContent = s.count;
       $('mix').disabled = s.count === 0;
-      if (round !== null && s.round !== round) showLobby();
       round = s.round;
       const extra = s.count - mixedCount;
       const reading = !$('reader').classList.contains('hidden');
@@ -171,6 +288,7 @@
                               JSON.parse(localStorage.getItem(SPEECH) || '{}'));
   const savePrefs = () => localStorage.setItem(SPEECH, JSON.stringify(prefs));
   let voices = [], current = null;
+  const textOf = k => items[k] ? items[k].t : '';
 
   function loadVoices() {
     if (!synth) return;
@@ -198,7 +316,7 @@
   }
 
   function speak(text) {
-    if (!synth) return;
+    if (!synth || !text) return;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const v = voices.find(x => x.voiceURI === $('voice').value) || voices[0];
@@ -223,30 +341,74 @@
     synth.addEventListener ? synth.addEventListener('voiceschanged', loadVoices) : (synth.onvoiceschanged = loadVoices);
     $('auto').checked = prefs.auto;
     $('rate').value = prefs.rate;
-    $('speak').onclick = () => $('speak').classList.contains('on') ? stopSpeaking() : speak(items[i]);
-    $('auto').onchange = () => { prefs.auto = $('auto').checked; savePrefs(); if (prefs.auto) speak(items[i]); };
-    $('voice').onchange = () => { prefs.voice = $('voice').value; savePrefs(); speak(items[i]); };
-    $('rate').onchange = () => { prefs.rate = $('rate').value; savePrefs(); speak(items[i]); };
+    $('speak').onclick = () => $('speak').classList.contains('on') ? stopSpeaking() : speak(textOf(i));
+    $('auto').onchange = () => { prefs.auto = $('auto').checked; savePrefs(); if (prefs.auto) speak(textOf(i)); };
+    $('voice').onchange = () => { prefs.voice = $('voice').value; savePrefs(); speak(textOf(i)); };
+    $('rate').onchange = () => { prefs.rate = $('rate').value; savePrefs(); speak(textOf(i)); };
   }
 
+  // ---- Lesen: hier bleibt alles anonym, keine Farbe ----
   function show() {
     stopSpeaking();
-    if (synth && $('auto').checked) speak(items[i]);
-    $('card').textContent = items[i];
+    if (synth && $('auto').checked) speak(textOf(i));
+    $('card').textContent = textOf(i);
     $('pos').textContent = `Zettel ${i + 1} von ${items.length}`;
     $('prev').disabled = i === 0;
     $('next').textContent = i === items.length - 1 ? 'Fertig ✓' : 'Weiter ›';
     $('card').scrollTop = 0;
   }
 
-  function showLobby() { if (typeof stopSpeaking === 'function') stopSpeaking(); hide('reader', 'nav', 'speech'); unhide('lobby'); $('late').style.display = 'none'; }
+  function showLobby() {
+    stopSpeaking();
+    hide(...MAIN); unhide('lobby'); $('late').style.display = 'none';
+    $('toReveal').classList.toggle('hidden', !items.length);
+  }
+
+  // ---- Auflösung: jetzt mit Farben ----
+  function showReveal(covered) {
+    stopSpeaking();
+    hide(...MAIN); unhide('reveal');
+    $('revealCover').classList.toggle('hidden', !covered);
+    $('revealBody').classList.toggle('hidden', covered);
+    if (!covered) renderReveal();
+  }
+
+  function renderReveal() {
+    const counts = {};
+    items.forEach(it => { const k = it.c == null ? 'x' : it.c; counts[k] = (counts[k] || 0) + 1; });
+    $('tally').innerHTML = Object.keys(counts).sort((a, b) => (a === 'x') - (b === 'x') || a - b).map(k => {
+      const c = k === 'x' ? null : +k;
+      const bg = c == null ? '#3a3b44' : COLORS[c].hex, fg = c == null ? '#ddd' : ON_COLOR(c);
+      const name = c == null ? 'ohne Farbe' : COLORS[c].name;
+      return `<span style="background:${bg};color:${fg}">${name}: ${counts[k]}</span>`;
+    }).join('');
+    const list = $('revealList');
+    list.innerHTML = '';
+    items.forEach((it, k) => {
+      const c = it.c;
+      const row = document.createElement('div');
+      row.className = 'rv';
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.style.background = c == null ? '#3a3b44' : COLORS[c].hex;
+      chip.style.color = c == null ? '#ddd' : ON_COLOR(c);
+      chip.innerHTML = `<small>Zettel ${k + 1}</small>${c == null ? 'ohne Farbe' : COLORS[c].name}`;
+      const txt = document.createElement('div');
+      txt.className = 'txt'; txt.textContent = it.t;
+      row.append(chip, txt); list.appendChild(row);
+    });
+  }
+
+  $('doReveal').onclick = () => showReveal(false);
+  $('toReveal').onclick = () => showReveal(false);
+  $('revealBack').onclick = showLobby;
 
   $('newRoom').onclick = async () => {
     $('newRoom').disabled = true; $('startErr').textContent = '';
     try {
       const r = await rpc('nobody_create_room');
-      game = { code: r.code, key: r.key };
-      localStorage.setItem(STORE, JSON.stringify(game));
+      game = { code: r.code, key: r.key, players: 6 };
+      saveGame(); localStorage.removeItem(LAST);
       items = []; mixedCount = 0; round = null; $('mix').textContent = 'Mischen & lesen';
       enterGame(true);
     } catch { $('startErr').textContent = 'Keine Verbindung. Internet an?'; }
@@ -256,31 +418,34 @@
   $('mix').onclick = async () => {
     $('mix').disabled = true;
     try {
-      items = await rpc('nobody_shuffle', { p_code: game.code, p_key: game.key });
-      mixedCount = items.length; i = 0;
-      if (items.length) {
-        hide('lobby'); unhide('reader', 'nav', 'speech');
-        $('mix').textContent = 'Neu mischen & lesen';
+      const got = await rpc('nobody_shuffle', { p_code: game.code, p_key: game.key });
+      if (got.length) {
+        items = got; mixedCount = items.length; i = 0;
+        // gemischte Runde merken, damit die Auflösung auch nach "Neue Runde" oder Neuladen bleibt
+        localStorage.setItem(LAST, JSON.stringify({ code: game.code, items }));
+        hide(...MAIN); unhide('reader', 'nav', 'speech');
+        $('mix').textContent = 'Neu mischen & lesen'; $('toReveal').textContent = 'Auflösung zeigen';
         show();
       }
     } catch { $('lobbyErr').textContent = 'Mischen hat nicht geklappt. Nochmal tippen.'; }
     $('mix').disabled = false;
   };
-  $('next').onclick = () => { if (i < items.length - 1) { i++; show(); } else showLobby(); };
+  $('next').onclick = () => { if (i < items.length - 1) { i++; show(); } else showReveal(true); };
   $('prev').onclick = () => { if (i > 0) { i--; show(); } };
   $('lobbyBtn').onclick = showLobby;
   $('reset').onclick = async () => {
-    if (!confirm('Alle Zettel löschen und neue Runde starten? Der Code bleibt gleich.')) return;
+    if (!confirm('Neue Runde starten? Die Zettel werden gelöscht, die Auflösung der letzten Runde bleibt auf dem iPad. Code und QR-Codes bleiben gleich.')) return;
     try {
       await rpc('nobody_reset', { p_code: game.code, p_key: game.key });
-      items = []; mixedCount = 0; $('mix').textContent = 'Mischen & lesen';
-      showLobby(); poll();
+      mixedCount = 0; $('mix').textContent = 'Mischen & lesen';
+      showLobby(); $('toReveal').textContent = items.length ? 'Auflösung letzte Runde' : 'Auflösung zeigen';
+      poll();
     } catch { alert('Hat nicht geklappt. Internet an?'); }
   };
-  $('qrSmall').onclick = $('showQr').onclick = () => unhide('overlay');
+  $('qrBtn').onclick = $('showQr').onclick = openQr;
   $('closeQr').onclick = () => hide('overlay');
   $('endGame').onclick = () => {
-    if (confirm('Spiel beenden? Danach gibt es einen neuen Code.')) showStart();
+    if (confirm('Spiel beenden? Danach gibt es einen neuen Code und neue QR-Codes.')) showStart();
   };
 
   // Wischen und Pfeiltasten
