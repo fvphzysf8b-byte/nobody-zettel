@@ -30,6 +30,9 @@
   #badge span { display: block; font-size: 14px; font-weight: 600; opacity: .85; }
   .colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .colors button { font-size: 18px; padding: 18px 6px; }
+  #q { background: #1f2026; border-left: 6px solid var(--me, #f5c542); border-radius: 12px; padding: 12px 16px;
+       font-size: 21px; font-weight: 700; overflow-wrap: anywhere; }
+  #q small { display: block; font-size: 13px; font-weight: 600; color: #a8a8b0; text-transform: uppercase; letter-spacing: 1px; }
   .state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
            text-align: center; gap: 14px; }
   .state .icon { font-size: 72px; line-height: 1; }
@@ -55,6 +58,7 @@
 
   <section id="play" class="hidden">
     <div id="badge"></div>
+    <div id="q" class="hidden"><small>Die Frage</small><span id="qTxt"></span></div>
 
     <!-- Schreiben -->
     <div id="write" class="hidden" style="display:flex;flex-direction:column;gap:14px;flex:1">
@@ -117,7 +121,9 @@
     let s;
     try { s = await rpc('nobody_player_state', { p_code: room, p_color: color }); }
     catch { return; }                       // kurz kein Netz: einfach beim nächsten Mal
-    if (!s.exists) { clearInterval(timer); view('gone'); return; }
+    if (!s.exists) { clearInterval(timer); $('q').classList.add('hidden'); view('gone'); return; }
+    $('qTxt').textContent = s.question || '';
+    $('q').classList.toggle('hidden', !s.question);
     if (s.round !== round) {                // neue Runde → frisch schreiben
       round = s.round; editing = false;
       $('t').value = sessionStorage.getItem(DRAFT()) || ''; $('n').textContent = $('t').value.length;

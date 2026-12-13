@@ -1,7 +1,7 @@
 -- Nobody-Zettel: eigenes Schema, getrennt von allem anderen im Projekt.
 -- Die Tabellen sind über die API NICHT erreichbar (Schema nicht freigegeben,
 -- keine Rechte für anon/authenticated). Zugriff nur über die nobody_*-Funktionen.
--- Gesamtstand; eingespielt als Migrationen nobody_zettel_init, _farben, _runden_status.
+-- Gesamtstand; eingespielt als Migrationen nobody_zettel_init, _farben, _runden_status, _frage.
 
 create schema if not exists nobody;
 revoke all on schema nobody from public, anon, authenticated;
@@ -11,6 +11,7 @@ create table if not exists nobody.rooms (
   host_hash   text not null,
   round       int  not null default 1,
   locked      boolean not null default false,   -- true, sobald gemischt wurde
+  question    text check (char_length(question) <= 400),   -- Frage der Runde (für die Handys)
   created_at  timestamptz not null default now()
 );
 
@@ -90,7 +91,7 @@ begin
   return true;
 end $$;
 
--- Spieler: Stand der eigenen Farbe (ohne Text)
+-- Spieler: Stand der eigenen Farbe + Frage (ohne Antworttexte)
 create or replace function public.nobody_player_state(p_code text, p_color int)
 returns json
 language plpgsql security definer set search_path = '' stable as $$
@@ -98,7 +99,7 @@ declare r nobody.rooms;
 begin
   select * into r from nobody.rooms where code = upper(p_code);
   if not found then return json_build_object('exists', false); end if;
-  return json_build_object('exists', true, 'round', r.round, 'locked', r.locked,
+  return json_build_object('exists', true, 'round', r.round, 'locked', r.locked, 'question', r.question,
     'done', exists (select 1 from nobody.notes where room = r.code and round = r.round and color = p_color));
 end $$;
 
@@ -126,7 +127,18 @@ begin
                      from nobody.notes where room = r.code and round = r.round), '[]'::json);
 end $$;
 
--- Leiter: neue Runde, alle Antworten löschen, Sperre aufheben
+-- Leiter: Frage der Runde setzen (wird auf den Handys angezeigt)
+create or replace function public.nobody_set_question(p_code text, p_key text, p_question text)
+returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare r nobody.rooms;
+begin
+  r := nobody.check_host(p_code, p_key);
+  update nobody.rooms set question = nullif(left(btrim(coalesce(p_question, '')), 400), '') where code = r.code;
+  return true;
+end $$;
+
+-- Leiter: neue Runde – Antworten löschen, Frage leeren, Sperre aufheben
 create or replace function public.nobody_reset(p_code text, p_key text)
 returns int
 language plpgsql security definer set search_path = '' as $$
@@ -134,7 +146,8 @@ declare r nobody.rooms;
 begin
   r := nobody.check_host(p_code, p_key);
   delete from nobody.notes where room = r.code;
-  update nobody.rooms set round = round + 1, locked = false where code = r.code returning round into r.round;
+  update nobody.rooms set round = round + 1, locked = false, question = null
+   where code = r.code returning round into r.round;
   return r.round;
 end $$;
 
@@ -144,6 +157,7 @@ revoke all on function public.nobody_room_exists(text)             from public;
 revoke all on function public.nobody_send(text, text, int)         from public;
 revoke all on function public.nobody_player_state(text, int)       from public;
 revoke all on function public.nobody_status(text, text)            from public;
+revoke all on function public.nobody_set_question(text, text, text) from public;
 revoke all on function public.nobody_shuffle(text, text)           from public;
 revoke all on function public.nobody_reset(text, text)             from public;
 grant execute on function public.nobody_create_room()              to anon, authenticated;
@@ -151,5 +165,6 @@ grant execute on function public.nobody_room_exists(text)          to anon, auth
 grant execute on function public.nobody_send(text, text, int)      to anon, authenticated;
 grant execute on function public.nobody_player_state(text, int)    to anon, authenticated;
 grant execute on function public.nobody_status(text, text)         to anon, authenticated;
+grant execute on function public.nobody_set_question(text, text, text) to anon, authenticated;
 grant execute on function public.nobody_shuffle(text, text)        to anon, authenticated;
 grant execute on function public.nobody_reset(text, text)          to anon, authenticated;
