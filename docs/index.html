@@ -35,6 +35,19 @@
   #q small { display: block; font-size: 13px; font-weight: 600; color: #a8a8b0; text-transform: uppercase; letter-spacing: 1px; }
   #chefLine { text-align: center; font-size: 16px; color: #c8c8d0; margin-top: -4px; }
   #chefLine b { padding: 2px 10px; border-radius: 999px; }
+  #scoreLine { text-align: center; font-size: 16px; color: #f5c542; font-weight: 700; margin-top: -6px; }
+  #tip { display: flex; flex-direction: column; gap: 12px; flex: 1; }
+  #tipList { display: flex; flex-direction: column; gap: 10px; }
+  .opt { display: flex; align-items: center; gap: 12px; text-align: left; background: #1f2026; color: #f2f2f2;
+         border: 3px solid transparent; padding: 12px 14px; font-size: 18px; font-weight: 600; border-radius: 14px; }
+  .opt .l { flex: none; width: 40px; height: 40px; border-radius: 50%; background: #2c2d35; color: #f5c542;
+            display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px; }
+  .opt .t { flex: 1; overflow-wrap: anywhere; }
+  .opt.sel { border-color: var(--me, #f5c542); background: #262833; }
+  .opt.sel .l { background: var(--me, #f5c542); color: var(--onme, #15161a); }
+  .opt:disabled { opacity: .45; }
+  .opt small { display: block; font-size: 13px; color: #a8a8b0; font-weight: 600; }
+  #tipInfo { text-align: center; color: #8be3a9; font-weight: 700; min-height: 1.4em; }
   .state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
            text-align: center; gap: 14px; }
   .state .icon { font-size: 72px; line-height: 1; }
@@ -60,6 +73,7 @@
 
   <section id="play" class="hidden">
     <div id="badge"></div>
+    <div id="scoreLine" class="hidden"></div>
     <div id="chefLine" class="hidden"></div>
     <div id="q" class="hidden"><small>Die Frage</small><span id="qTxt"></span></div>
 
@@ -89,6 +103,14 @@
       <p id="lockedText">Hör gut zu. Die nächste Runde startet hier von selbst.</p>
     </div>
 
+    <!-- Tipp-Runde -->
+    <div id="tip" class="hidden">
+      <h1>Welche Antwort ist richtig?</h1>
+      <p>Tipp auf die Antwort, die du für die echte hältst. Deine eigene ist gesperrt. Ändern geht bis zur Auflösung.</p>
+      <div id="tipList"></div>
+      <div id="tipInfo"></div>
+    </div>
+
     <!-- Chef dieser Runde -->
     <div id="chef" class="state hidden">
       <div class="icon">👑</div>
@@ -112,7 +134,7 @@
 
   function showMsg(el, text) { el.textContent = text; el.style.display = 'block'; }
   function only(id) { ['join', 'pick', 'play'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
-  function view(id) { ['write', 'done', 'locked', 'gone', 'chef'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
+  function view(id) { ['write', 'done', 'locked', 'gone', 'chef', 'tip'].forEach(x => $(x).classList.toggle('hidden', x !== id)); }
 
   function startPlaying(c) {
     color = c;
@@ -121,6 +143,7 @@
     $('badge').style.background = col.hex; $('badge').style.color = ON_COLOR(c);
     document.documentElement.style.setProperty('--me', col.hex);
     $('send').style.background = col.hex; $('send').style.color = ON_COLOR(c);
+    document.documentElement.style.setProperty('--onme', ON_COLOR(c));
     history.replaceState(null, '', `?r=${room}&f=${c}`);
     only('play');
     refresh(); clearInterval(timer); timer = setInterval(refresh, 2500);
@@ -138,6 +161,12 @@
       round = s.round; editing = false;
       $('t').value = sessionStorage.getItem(DRAFT()) || ''; $('n').textContent = $('t').value.length;
     }
+    // Punktestand
+    const sc = s.scores || {};
+    if (Object.keys(sc).length) {
+      $('scoreLine').textContent = `🏆 Deine Punkte: ${sc[color] || 0}`;
+      $('scoreLine').classList.remove('hidden');
+    } else $('scoreLine').classList.add('hidden');
     // Wer ist Chef?
     const isChef = s.chef === color;
     if (s.chef != null && !isChef && COLORS[s.chef]) {
@@ -146,11 +175,19 @@
     } else $('chefLine').classList.add('hidden');
     if (isChef) {
       editing = false;
-      $('chefTitle').textContent = s.locked ? 'Du präsentierst' : 'Du bist diese Runde Chef';
-      $('chefText').textContent = s.locked
+      $('chefTitle').textContent = s.tips_open ? 'Die anderen tippen' : s.locked ? 'Du präsentierst' : 'Du bist diese Runde Chef';
+      $('chefText').textContent = s.tips_open
+        ? 'Warte, bis alle getippt haben, dann am iPad auflösen.'
+        : s.locked
         ? 'Lies am iPad die Antworten vor und deck auf, von wem sie sind.'
         : 'Nimm das iPad, lies die Frage von der Karte vor und hinterlege dort verdeckt die Original-Antwort. Du schreibst diesmal keine Antwort.';
       view('chef');
+      return;
+    }
+    if (s.tips_open && s.options) {
+      editing = false;
+      renderTips(s.options, s.my_tip);
+      view('tip');
       return;
     }
     if (s.locked) {
@@ -167,6 +204,38 @@
       view('done');
     } else if (!s.done || editing) {
       if ($('write').classList.contains('hidden')) view('write');
+    }
+  }
+
+  // ---------- Tippen ----------
+  let tipSig = '';
+  function renderTips(options, myTip) {
+    const sig = options.map(o => o.l + o.t + o.mine).join('|');
+    if (sig !== tipSig) {
+      tipSig = sig;
+      $('tipList').innerHTML = '';
+      for (const o of options) {
+        const b = document.createElement('button');
+        b.className = 'opt'; b.dataset.l = o.l; b.disabled = o.mine;
+        b.innerHTML = `<span class="l"></span><span class="t"></span>`;
+        b.querySelector('.l').textContent = o.l;
+        b.querySelector('.t').textContent = o.t;
+        if (o.mine) b.querySelector('.t').insertAdjacentHTML('beforeend', '<small>deine Antwort</small>');
+        b.onclick = () => sendTip(o.l);
+        $('tipList').appendChild(b);
+      }
+    }
+    [...$('tipList').children].forEach(b => b.classList.toggle('sel', b.dataset.l === myTip));
+    $('tipInfo').textContent = myTip ? `✓ Dein Tipp: ${myTip} – du kannst noch ändern` : '';
+  }
+  async function sendTip(letter) {
+    try {
+      await rpc('nobody_tip', { p_code: room, p_color: color, p_letter: letter });
+      [...$('tipList').children].forEach(b => b.classList.toggle('sel', b.dataset.l === letter));
+      $('tipInfo').textContent = `✓ Dein Tipp: ${letter} – du kannst noch ändern`;
+    } catch (e) {
+      $('tipInfo').textContent = e.message === 'Tippen geschlossen' ? 'Zu spät – es wird schon aufgelöst.' : 'Hat nicht geklappt, nochmal tippen.';
+      refresh();
     }
   }
 
