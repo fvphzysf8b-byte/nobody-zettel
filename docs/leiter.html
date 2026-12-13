@@ -903,13 +903,13 @@
   let resolved = {};   // id -> { voice, pitch, rate }
 
   const baseName = v => v.name.replace(/\s*\(.*\)\s*$/, '');
-  const quality = v => (/premium|enhanced|erweitert/i.test(v.name) ? 0 : 1) + (v.localService ? 0 : 0.5);
+  // Premium vor Erweitert vor Standard (iOS verrät das teils nur in der voiceURI)
+  const quality = v => { const t = v.name + ' ' + v.voiceURI;
+    return (/premium/i.test(t) ? 0 : /enhanced|erweitert/i.test(t) ? 1 : 2) + (v.localService ? 0 : 0.5); };
   function pickBy(list, wanted, exclude) {
-    for (const w of wanted) {
-      const hit = list.filter(v => !exclude.includes(v) && baseName(v).toLowerCase().startsWith(w)).sort((a, b) => quality(a) - quality(b))[0];
-      if (hit) return hit;
-    }
-    return null;
+    const hits = list.filter(v => !exclude.includes(v) && wanted.some(w => baseName(v).toLowerCase().startsWith(w)));
+    const rank = v => wanted.findIndex(w => baseName(v).toLowerCase().startsWith(w));
+    return hits.sort((a, b) => quality(a) - quality(b) || rank(a) - rank(b))[0] || null;   // beste Qualität zuerst
   }
   function loadVoices() {
     if (!synth) return;
@@ -935,7 +935,7 @@
         b.innerHTML = `${p.label}<small></small>`;
         const same = p.id !== 'f' && r && resolved.f && r.voice === resolved.f.voice;   // nur über Tonhöhe verändert
         b.querySelector('small').textContent = !r || !r.voice ? 'Standard'
-          : baseName(r.voice) + (same ? (r.pitch < 1 ? ' · tiefer' : ' · höher') : '');
+          : baseName(r.voice) + (quality(r.voice) < 1 ? ' Premium' : quality(r.voice) < 2 ? ' Erweitert' : '') + (same ? (r.pitch < 1 ? ' · tiefer' : ' · höher') : '');
         b.classList.toggle('on', p.id === prefs.preset);
         b.onclick = () => {
           prefs.preset = p.id; savePrefs(); renderVoices();
