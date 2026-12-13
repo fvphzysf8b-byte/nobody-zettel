@@ -43,7 +43,11 @@
 
   /* Warten */
   #roundTxt { color: #8a8a94; font-size: 16px; margin-bottom: 6px; }
-  .bigNum { font-size: 110px; font-weight: 800; line-height: 1; color: #f5c542; }
+  /* Wartesicht: mittig, aber scrollbar, wenn das Panel höher ist als der Bildschirm */
+  #lobby { justify-content: flex-start; overflow-y: auto; padding-top: 18px; padding-bottom: 18px; }
+  #lobby > :first-child { margin-top: auto; }
+  #lobby > :last-child { margin-bottom: auto; }
+  .bigNum { font-size: 96px; font-weight: 800; line-height: 1; color: #f5c542; }
   .bigNum small { font-size: 50px; color: #6b6b75; }
   .panel { background: #1f2026; border-radius: 16px; padding: 16px 20px; margin-top: 26px; width: min(660px, 100%);
            display: flex; flex-direction: column; gap: 12px; align-items: stretch; text-align: left; }
@@ -149,6 +153,13 @@
   #speak.on { background: #c9d9ff; color: #15161a; }
   #speech label { display: flex; align-items: center; gap: 8px; color: #c8c8d0; }
   #speech input[type=checkbox] { width: 24px; height: 24px; accent-color: #f5c542; }
+  .voiceSeg { display: flex; gap: 6px; }
+  .voiceSeg button { padding: 8px 14px; font-size: 16px; line-height: 1.15; background: #1f2026; color: #c8c8d0;
+                     border: 2px solid #3a3b44; }
+  .voiceSeg button small { display: block; font-size: 12px; font-weight: 600; color: #8a8a94; }
+  .voiceSeg button.on { background: #2f3b5c; color: #fff; border-color: #c9d9ff; }
+  .voiceSeg button.on small { color: #cfe0ff; }
+  .panel .voiceSeg button { flex: 1; font-size: 17px; padding: 10px; }
   #speech select { font: inherit; font-size: 15px; padding: 9px; border-radius: 10px; border: 1px solid #3a3b44;
                    background: #1f2026; color: #f2f2f2; max-width: 220px; }
 </style>
@@ -207,6 +218,8 @@
         <button data-m="tips">Erst alle vorlesen, tippen, dann aufdecken</button>
         <button data-m="each">Sofort nach jeder Antwort</button>
       </div>
+      <div class="step"><b>4.</b> Vorlesestimme – antippen zum Probehören</div>
+      <div class="voiceSeg" id="voiceLobby"></div>
     </div>
     <div class="err" id="lobbyErr"></div>
   </main>
@@ -260,7 +273,7 @@
   <div id="speech" class="hidden">
     <button id="speak">🔊 Vorlesen</button>
     <label><input type="checkbox" id="auto"> Automatisch vorlesen</label>
-    <select id="voice" aria-label="Stimme"></select>
+    <div class="voiceSeg" id="voiceBar" aria-label="Stimme"></div>
     <select id="rate" aria-label="Tempo">
       <option value="0.8">Langsam</option>
       <option value="0.95">Normal</option>
@@ -851,24 +864,65 @@
   // ===================== Vorlesen (eingebaute Sprachausgabe) =====================
   const synth = window.speechSynthesis;
   const SPEECH = 'nobody-zettel-vorlesen';
-  const prefs = Object.assign({ auto: true, voice: '', rate: '0.95' }, JSON.parse(localStorage.getItem(SPEECH) || '{}'));
+  const prefs = Object.assign({ auto: true, preset: 'f', rate: '0.95' }, JSON.parse(localStorage.getItem(SPEECH) || '{}'));
   const savePrefs = () => localStorage.setItem(SPEECH, JSON.stringify(prefs));
-  let voices = [], current = null;
+  let current = null;
 
+  // Drei Stimmen, die sich deutlich unterscheiden. Welche Systemstimme dahinter steckt, hängt vom Gerät ab;
+  // fehlt eine passende, sorgen Tonhöhe und Tempo dafür, dass sie trotzdem anders klingt.
+  const FEMALE = ['anna', 'petra', 'helena', 'katja', 'marlene', 'vicki', 'sandy', 'shelley', 'flo', 'grandma', 'hedda'];
+  const MALE   = ['markus', 'yannick', 'martin', 'stefan', 'hans', 'conrad', 'reed', 'eddy', 'rocko', 'grandpa'];
+  const SHOW   = ['reed', 'rocko', 'eddy', 'grandpa', 'grandma', 'shelley', 'sandy', 'flo', 'yannick', 'martin', 'helena', 'petra'];
+  const PRESETS = [
+    { id: 'f', label: '👩 Erzählerin', sample: 'Hallo! Ich bin die Erzählerin und lese euch die Antworten vor.' },
+    { id: 'm', label: '👨 Erzähler',   sample: 'Hallo! Ich bin der Erzähler. Hört gut zu.' },
+    { id: 'x', label: '🎩 Showmaster', sample: 'Meine Damen und Herren, willkommen zur nächsten Runde!' },
+  ];
+  let resolved = {};   // id -> { voice, pitch, rate }
+
+  const baseName = v => v.name.replace(/\s*\(.*\)\s*$/, '');
+  const quality = v => (/premium|enhanced|erweitert/i.test(v.name) ? 0 : 1) + (v.localService ? 0 : 0.5);
+  function pickBy(list, wanted, exclude) {
+    for (const w of wanted) {
+      const hit = list.filter(v => !exclude.includes(v) && baseName(v).toLowerCase().startsWith(w)).sort((a, b) => quality(a) - quality(b))[0];
+      if (hit) return hit;
+    }
+    return null;
+  }
   function loadVoices() {
     if (!synth) return;
-    const all = synth.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith('de'));
-    const score = v => (/premium|enhanced|erweitert/i.test(v.name) ? 0 : 1) + (v.localService ? 0 : 0.5);
-    voices = all.sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
-    const sel = $('voice'); sel.innerHTML = '';
-    if (!voices.length) { sel.style.display = 'none'; return; }
-    sel.style.display = '';
-    for (const v of voices) {
-      const o = document.createElement('option');
-      o.value = v.voiceURI; o.textContent = v.name.replace(/\s*\(.*\)\s*$/, '') + (v.lang !== 'de-DE' ? ` (${v.lang})` : '');
-      sel.appendChild(o);
+    const de = synth.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith('de'))
+                    .sort((a, b) => quality(a) - quality(b) || a.name.localeCompare(b.name));
+    const f = pickBy(de, FEMALE, []) || de[0] || null;
+    const m = pickBy(de, MALE, [f]);
+    const x = pickBy(de, SHOW, [f, m]) || de.find(v => v !== f && v !== m) || null;
+    resolved = {
+      f: { voice: f, pitch: 1.0, rate: 1.0 },
+      m: m ? { voice: m, pitch: 0.95, rate: 0.97 } : { voice: f, pitch: 0.6, rate: 0.92 },      // ohne Männerstimme: deutlich tiefer
+      x: x ? { voice: x, pitch: 1.12, rate: 1.06 } : { voice: m || f, pitch: 1.45, rate: 1.12 }, // ohne dritte Stimme: hoch und flott
+    };
+    renderVoices();
+  }
+  function renderVoices() {
+    if (!PRESETS.some(p => p.id === prefs.preset)) prefs.preset = 'f';
+    for (const el of [$('voiceBar'), $('voiceLobby')]) {
+      if (!el) continue;
+      el.innerHTML = '';
+      for (const p of PRESETS) {
+        const r = resolved[p.id], b = document.createElement('button');
+        b.innerHTML = `${p.label}<small></small>`;
+        const same = p.id !== 'f' && r && resolved.f && r.voice === resolved.f.voice;   // nur über Tonhöhe verändert
+        b.querySelector('small').textContent = !r || !r.voice ? 'Standard'
+          : baseName(r.voice) + (same ? (r.pitch < 1 ? ' · tiefer' : ' · höher') : '');
+        b.classList.toggle('on', p.id === prefs.preset);
+        b.onclick = () => {
+          prefs.preset = p.id; savePrefs(); renderVoices();
+          const inReader = !$('reader').classList.contains('hidden') && items[i];
+          inReader ? readCurrent() : speak(p.sample);
+        };
+        el.appendChild(b);
+      }
     }
-    if (voices.some(v => v.voiceURI === prefs.voice)) sel.value = prefs.voice;
   }
   function stopSpeaking() {
     if (!synth) return;
@@ -879,10 +933,11 @@
     if (!synth || !text) return;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    const v = voices.find(x => x.voiceURI === $('voice').value) || voices[0];
-    if (v) u.voice = v;
-    u.lang = v ? v.lang : 'de-DE';
-    u.rate = parseFloat($('rate').value);
+    const r = resolved[prefs.preset] || resolved.f || { voice: null, pitch: 1, rate: 1 };
+    if (r.voice) u.voice = r.voice;
+    u.lang = r.voice ? r.voice.lang : 'de-DE';
+    u.pitch = r.pitch;
+    u.rate = parseFloat($('rate').value) * r.rate;
     current = u;
     u.onend = u.onerror = () => {   // nur das aktuelle Vorlesen setzt den Knopf zurück
       if (current !== u) return;
@@ -894,13 +949,13 @@
   const readCurrent = () => items[i] && speak(shown.has(i) ? revealSpeech(i) : `Antwort ${L(i)}: ${items[i].t}`);
   if (!synth) {
     $('speech').innerHTML = '<span style="color:#a8a8b0">Vorlesen wird von diesem Browser nicht unterstützt.</span>';
+    $('voiceLobby').innerHTML = '<span style="color:#8a8a94;font-size:15px">Vorlesen wird von diesem Browser nicht unterstützt.</span>';
   } else {
     loadVoices();
     synth.addEventListener ? synth.addEventListener('voiceschanged', loadVoices) : (synth.onvoiceschanged = loadVoices);
     $('auto').checked = prefs.auto; $('rate').value = prefs.rate;
     $('speak').onclick = () => $('speak').classList.contains('on') ? stopSpeaking() : readCurrent();
     $('auto').onchange = () => { prefs.auto = $('auto').checked; savePrefs(); };
-    $('voice').onchange = () => { prefs.voice = $('voice').value; savePrefs(); readCurrent(); };
     $('rate').onchange = () => { prefs.rate = $('rate').value; savePrefs(); readCurrent(); };
     // iPad: Sprachausgabe einmal per Antippen freischalten, damit sie später auch automatisch startet
     const unlock = () => { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; synth.speak(u);
