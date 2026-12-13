@@ -40,6 +40,14 @@
   #overlay .link { color: #a8a8b0; font-size: 16px; -webkit-user-select: text; user-select: text; }
   .hidden { display: none !important; }
   .err { color: #ff9b9b; margin-top: 18px; }
+  #speech { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px;
+            padding: 12px 22px; border-top: 1px solid #2a2b31; font-size: 17px; }
+  #speak { font-size: 22px; padding: 14px 28px; background: #2f3b5c; color: #cfe0ff; min-width: 190px; }
+  #speak.on { background: #c9d9ff; color: #15161a; }
+  #speech label { display: flex; align-items: center; gap: 8px; color: #c8c8d0; }
+  #speech input[type=checkbox] { width: 24px; height: 24px; accent-color: #f5c542; }
+  #speech select { font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid #3a3b44;
+                   background: #1f2026; color: #f2f2f2; max-width: 240px; }
 </style>
 </head>
 <body>
@@ -73,6 +81,17 @@
     <div id="pos"></div>
     <div id="card"></div>
   </main>
+
+  <div id="speech" class="hidden">
+    <button id="speak">🔊 Vorlesen</button>
+    <label><input type="checkbox" id="auto"> Automatisch vorlesen</label>
+    <select id="voice" aria-label="Stimme"></select>
+    <select id="rate" aria-label="Tempo">
+      <option value="0.8">Langsam</option>
+      <option value="0.95">Normal</option>
+      <option value="1.15">Schnell</option>
+    </select>
+  </div>
 
   <nav id="nav" class="hidden">
     <button id="prev">‹ Zurück</button>
@@ -110,7 +129,7 @@
 
   function showStart(msg) {
     clearInterval(timer); game = null; localStorage.removeItem(STORE);
-    hide('head', 'lobby', 'reader', 'nav', 'overlay'); unhide('start');
+    hide('head', 'lobby', 'reader', 'nav', 'speech', 'overlay'); unhide('start');
     $('startErr').textContent = msg || '';
   }
 
@@ -145,7 +164,74 @@
     }
   }
 
+  // ---- Vorlesen (eingebaute Sprachausgabe des Geräts) ----
+  const synth = window.speechSynthesis;
+  const SPEECH = 'nobody-zettel-vorlesen';
+  const prefs = Object.assign({ auto: false, voice: '', rate: '0.95' },
+                              JSON.parse(localStorage.getItem(SPEECH) || '{}'));
+  const savePrefs = () => localStorage.setItem(SPEECH, JSON.stringify(prefs));
+  let voices = [], current = null;
+
+  function loadVoices() {
+    if (!synth) return;
+    const all = synth.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith('de'));
+    // bessere Stimmen (Premium/Erweitert) nach vorn
+    const score = v => (/premium|enhanced|erweitert/i.test(v.name) ? 0 : 1) + (v.localService ? 0 : 0.5);
+    voices = all.sort((a, b) => score(a) - score(b) || a.name.localeCompare(b.name));
+    const sel = $('voice');
+    sel.innerHTML = '';
+    if (!voices.length) { sel.style.display = 'none'; return; }
+    sel.style.display = '';
+    for (const v of voices) {
+      const o = document.createElement('option');
+      o.value = v.voiceURI; o.textContent = v.name.replace(/\s*\(.*\)\s*$/, '') + (v.lang !== 'de-DE' ? ` (${v.lang})` : '');
+      sel.appendChild(o);
+    }
+    if (voices.some(v => v.voiceURI === prefs.voice)) sel.value = prefs.voice;
+  }
+
+  function stopSpeaking() {
+    if (!synth) return;
+    current = null;
+    synth.cancel();
+    $('speak').classList.remove('on'); $('speak').textContent = '🔊 Vorlesen';
+  }
+
+  function speak(text) {
+    if (!synth) return;
+    synth.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = voices.find(x => x.voiceURI === $('voice').value) || voices[0];
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : 'de-DE';
+    u.rate = parseFloat($('rate').value);
+    current = u;
+    // nur das aktuelle Vorlesen darf den Knopf zurücksetzen (abgebrochene melden sich verspätet)
+    u.onend = u.onerror = () => {
+      if (current !== u) return;
+      current = null; $('speak').classList.remove('on'); $('speak').textContent = '🔊 Vorlesen';
+    };
+    $('speak').classList.add('on'); $('speak').textContent = '■ Stopp';
+    // kleine Pause nach cancel(), sonst verschluckt Safari manchmal den Anfang
+    setTimeout(() => synth.speak(u), 60);
+  }
+
+  if (!synth) {
+    $('speech').innerHTML = '<span style="color:#a8a8b0">Vorlesen wird von diesem Browser nicht unterstützt.</span>';
+  } else {
+    loadVoices();
+    synth.addEventListener ? synth.addEventListener('voiceschanged', loadVoices) : (synth.onvoiceschanged = loadVoices);
+    $('auto').checked = prefs.auto;
+    $('rate').value = prefs.rate;
+    $('speak').onclick = () => $('speak').classList.contains('on') ? stopSpeaking() : speak(items[i]);
+    $('auto').onchange = () => { prefs.auto = $('auto').checked; savePrefs(); if (prefs.auto) speak(items[i]); };
+    $('voice').onchange = () => { prefs.voice = $('voice').value; savePrefs(); speak(items[i]); };
+    $('rate').onchange = () => { prefs.rate = $('rate').value; savePrefs(); speak(items[i]); };
+  }
+
   function show() {
+    stopSpeaking();
+    if (synth && $('auto').checked) speak(items[i]);
     $('card').textContent = items[i];
     $('pos').textContent = `Zettel ${i + 1} von ${items.length}`;
     $('prev').disabled = i === 0;
@@ -153,7 +239,7 @@
     $('card').scrollTop = 0;
   }
 
-  function showLobby() { hide('reader', 'nav'); unhide('lobby'); $('late').style.display = 'none'; }
+  function showLobby() { if (typeof stopSpeaking === 'function') stopSpeaking(); hide('reader', 'nav', 'speech'); unhide('lobby'); $('late').style.display = 'none'; }
 
   $('newRoom').onclick = async () => {
     $('newRoom').disabled = true; $('startErr').textContent = '';
@@ -173,7 +259,7 @@
       items = await rpc('nobody_shuffle', { p_code: game.code, p_key: game.key });
       mixedCount = items.length; i = 0;
       if (items.length) {
-        hide('lobby'); unhide('reader', 'nav');
+        hide('lobby'); unhide('reader', 'nav', 'speech');
         $('mix').textContent = 'Neu mischen & lesen';
         show();
       }
