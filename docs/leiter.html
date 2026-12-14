@@ -220,6 +220,7 @@
         <button data-m="tips">Erst alle vorlesen, tippen, dann aufdecken</button>
         <button data-m="each">Sofort nach jeder Antwort</button>
       </div>
+      <div class="step hidden" id="modeHint" style="color:#ffb37a">Achtung: Bei „Sofort nach jeder Antwort“ gibt es keine Tipp-Runde – die App zählt dann keine Punkte.</div>
       <div class="step"><b>4.</b> Vorlesestimme – antippen zum Probehören</div>
       <div class="voiceSeg" id="voiceLobby"></div>
     </div>
@@ -273,6 +274,7 @@
   </main>
 
   <div id="speech" class="hidden">
+    <button id="restart">⏮ Von vorne</button>
     <button id="speak">🔊 Vorlesen</button>
     <label><input type="checkbox" id="auto"> Automatisch vorlesen</label>
     <div class="voiceSeg" id="voiceBar" aria-label="Stimme"></div>
@@ -399,6 +401,7 @@
     $('qrGrid').style.gridTemplateColumns = `repeat(${best.cols}, ${Math.max(120, Math.floor(best.size))}px)`;
   }
   window.addEventListener('resize', layoutQr);
+  let oneColor = null;
   function showOne(c) {
     oneColor = c;
     $('qrOne').style.background = COLORS[c].hex; $('qrOne').style.color = ON_COLOR(c);
@@ -407,7 +410,6 @@
     unhide('qrOne');
   }
   $('qrOne').onclick = () => hide('qrOne');
-  let oneColor = null;
 
   // Link teilen: auf dem iPad über das Teilen-Menü (WhatsApp, AirDrop …), sonst in die Zwischenablage
   async function shareLink(url, text) {
@@ -510,8 +512,8 @@
     else if (nReady < n) $('lobbyTxt').textContent = `fertig – noch ${n - nReady} ${n - nReady === 1 ? 'fehlt' : 'fehlen'}`;
     else if (!game.solution) $('lobbyTxt').textContent = 'alle fertig – es fehlt noch die Original-Antwort (Schritt 2)';
     else $('lobbyTxt').textContent = 'alle fertig!';
-    $('mix').disabled = nReady === 0;
-    $('mix').textContent = locked ? 'Nochmal mischen & präsentieren'
+    $('mix').disabled = nReady === 0 && !(locked && items.length && itemsRound === roundNo);
+    $('mix').textContent = locked ? 'Antworten nochmal präsentieren'
       : nReady < n && nReady > 0 ? `Jetzt mischen (${n - nReady} ${n - nReady === 1 ? 'fehlt' : 'fehlen'})` : 'Mischen & präsentieren';
     // nach Neuladen: an der richtigen Stelle weitermachen
     const sameRound = items.length && itemsRound === roundNo;
@@ -587,7 +589,7 @@
   });
   $('pointsOv').querySelectorAll('button').forEach(b => b.onclick = () => {
     if (locked) { alert('Während einer laufenden Runde lässt sich das nicht umstellen.'); return; }
-    game.points = b.dataset.p === 'app'; saveGame(); renderPoints();
+    game.points = b.dataset.p === 'app'; saveGame(); renderPoints(); renderMode();
   });
 
   // ===================== Original-Antwort, Spielweise =====================
@@ -602,7 +604,10 @@
     game.solution = v; $('solIn').value = ''; saveGame(); renderSolution(); maybeAutoMix();
   };
   $('solEdit').onclick = () => { $('solIn').value = game.solution; game.solution = ''; saveGame(); renderSolution(); $('solIn').focus(); };
-  function renderMode() { [...$('mode').children].forEach(b => b.classList.toggle('on', b.dataset.m === game.mode)); }
+  function renderMode() {
+    [...$('mode').children].forEach(b => b.classList.toggle('on', b.dataset.m === game.mode));
+    $('modeHint').classList.toggle('hidden', !(game.points && game.mode === 'each'));
+  }
   [...$('mode').children].forEach(b => b.onclick = () => { game.mode = b.dataset.m; saveGame(); renderMode(); });
 
   // ===================== Mischen =====================
@@ -634,12 +639,19 @@
     finally { renderStatus(); }
   }
   $('mix').onclick = () => {
+    if (locked && items.length && itemsRound === roundNo) { present('read'); return; }   // gleiche Buchstaben wie vorher
     if (!game.solution && !confirm('Die Original-Antwort fehlt noch. Trotzdem ohne sie mischen?')) { $('solIn').focus(); return; }
     startMix();
   };
 
   // ===================== Präsentieren ('read') und Aufdecken ('reveal') =====================
-  function present(kind, start = 0) {
+  // Vorlese-Kette: nach "Start" alle Antworten A, B, C … nacheinander vorlesen
+  let chain = false, chainTimer = null;
+  const chainable = () => phase === 'read' && game.mode === 'tips';
+  function stopChain() { chain = false; clearTimeout(chainTimer); }
+  function present(kind, start = 0, forceChain = false) {
+    stopChain();
+    chain = kind === 'read' && !!synth && (forceChain || $('auto').checked);
     phase = kind; i = start; shown = new Set();
     hide(...MAIN); unhide('reader', 'nav', 'speech');
     show();
@@ -673,7 +685,8 @@
   function show() {
     const it = items[i], last = i === items.length - 1, revealed = shown.has(i);
     const withTips = game.mode === 'tips';
-    stopSpeaking();
+    clearTimeout(chainTimer);
+    stopSpeaking(true);
     $('letter').textContent = L(i);
     $('pos').textContent = (phase === 'reveal' ? 'Auflösung · ' : '') + `Antwort ${i + 1} von ${items.length}`;
     $('card').textContent = it.t; $('card').scrollTop = 0;
@@ -686,15 +699,23 @@
     else if (!last) label = 'Nächste Antwort ›';
     else label = endLabel();
     $('next').textContent = label;
-    if (phase === 'read' && synth && $('auto').checked) speak(`Antwort ${L(i)}: ${it.t}`);
+    $('restart').classList.toggle('hidden', phase !== 'read');
+    if (phase === 'read' && synth && (chain || $('auto').checked)) speak(`Antwort ${L(i)}: ${it.t}`, afterRead);
   }
+  // nach dem Vorlesen einer Antwort: kurze Pause, dann die nächste – bis zur letzten
+  function afterRead() {
+    if (!chain || !chainable() || $('reader').classList.contains('hidden')) return;
+    if (i >= items.length - 1) { chain = false; return; }
+    chainTimer = setTimeout(() => { if (chain && chainable()) { i++; show(); } }, 1200);
+  }
+  $('restart').onclick = () => present('read', 0, true);
 
   const endLabel = () => phase === 'reveal' && game.points ? 'Zum Punktestand' : 'Alle Antworten ansehen';
   $('next').onclick = () => {
     const last = i === items.length - 1, withTips = game.mode === 'tips';
     if (phase === 'read' && withTips) { if (!last) { i++; show(); } else openTips(); return; }
     if (!shown.has(i)) {
-      shown.add(i); $('who').innerHTML = whoHtml(items[i]);
+      stopChain(); shown.add(i); $('who').innerHTML = whoHtml(items[i]);
       if (phase === 'reveal' && game.points) $('tippers').innerHTML = tippersHtml(i);
       if (synth && $('auto').checked) speak(revealSpeech(i));
       $('next').textContent = !last ? 'Nächste Antwort ›' : endLabel();
@@ -711,7 +732,8 @@
     const options = items.map((it, k) => ({ l: L(k), t: it.t, own: it.colors }));
     try {
       if (!tipsOpen) await rpc('nobody_open_tips', { p_code: game.code, p_key: game.key, p_options: options });
-      tipsOpen = true; tipped = tipsOpen && phase === 'tipping' ? tipped : [];
+      if (!tipsOpen) tipped = [];   // neue Tipp-Runde: noch niemand hat getippt
+      tipsOpen = true;
       showTipping();
     } catch { alert('Tipp-Runde konnte nicht gestartet werden. Internet an?'); }
   }
@@ -938,7 +960,7 @@
           : baseName(r.voice) + (quality(r.voice) < 1 ? ' Premium' : quality(r.voice) < 2 ? ' Erweitert' : '') + (same ? (r.pitch < 1 ? ' · tiefer' : ' · höher') : '');
         b.classList.toggle('on', p.id === prefs.preset);
         b.onclick = () => {
-          prefs.preset = p.id; savePrefs(); renderVoices();
+          prefs.preset = p.id; savePrefs(); renderVoices(); stopChain();
           const inReader = !$('reader').classList.contains('hidden') && items[i];
           inReader ? readCurrent() : speak(p.sample);
         };
@@ -946,12 +968,13 @@
       }
     }
   }
-  function stopSpeaking() {
+  function stopSpeaking(keepChain) {
+    if (!keepChain) stopChain();
     if (!synth) return;
     current = null; synth.cancel();
     $('speak').classList.remove('on'); $('speak').textContent = '🔊 Vorlesen';
   }
-  function speak(text) {
+  function speak(text, onDone) {
     if (!synth || !text) return;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -961,14 +984,15 @@
     u.pitch = r.pitch;
     u.rate = parseFloat($('rate').value) * r.rate;
     current = u;
-    u.onend = u.onerror = () => {   // nur das aktuelle Vorlesen setzt den Knopf zurück
+    u.onend = u.onerror = e => {   // nur das aktuelle Vorlesen setzt den Knopf zurück
       if (current !== u) return;
       current = null; $('speak').classList.remove('on'); $('speak').textContent = '🔊 Vorlesen';
+      if (onDone && e.type === 'end') onDone();
     };
     $('speak').classList.add('on'); $('speak').textContent = '■ Stopp';
     setTimeout(() => synth.speak(u), 60);   // Safari verschluckt sonst manchmal den Anfang
   }
-  const readCurrent = () => items[i] && speak(shown.has(i) ? revealSpeech(i) : `Antwort ${L(i)}: ${items[i].t}`);
+  const readCurrent = () => items[i] && (shown.has(i) ? speak(revealSpeech(i)) : speak(`Antwort ${L(i)}: ${items[i].t}`, afterRead));
   if (!synth) {
     $('speech').innerHTML = '<span style="color:#a8a8b0">Vorlesen wird von diesem Browser nicht unterstützt.</span>';
     $('voiceLobby').innerHTML = '<span style="color:#8a8a94;font-size:15px">Vorlesen wird von diesem Browser nicht unterstützt.</span>';
@@ -995,8 +1019,8 @@
   });
   document.addEventListener('keydown', e => {
     if ($('reader').classList.contains('hidden')) return;
-    if (e.key === 'ArrowRight' || e.key === ' ') $('next').click();
-    if (e.key === 'ArrowLeft') $('prev').click();
+    if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); $('next').click(); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); $('prev').click(); }
   });
 
   if (game) enterGame(false); else showStart();
