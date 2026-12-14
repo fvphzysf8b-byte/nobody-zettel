@@ -30,6 +30,7 @@
   #badge span { display: block; font-size: 14px; font-weight: 600; opacity: .85; }
   .colors { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
   .colors button { font-size: 18px; padding: 18px 6px; }
+  .colors button:disabled { opacity: .28; text-decoration: line-through; }
   #q { background: #1f2026; border-left: 6px solid var(--me, #f5c542); border-radius: 12px; padding: 12px 16px;
        font-size: 21px; font-weight: 700; overflow-wrap: anywhere; }
   #q small { display: block; font-size: 13px; font-weight: 600; color: #a8a8b0; text-transform: uppercase; letter-spacing: 1px; }
@@ -74,6 +75,7 @@
   <section id="pick" class="hidden">
     <h1>Welche Farbe bist du?</h1>
     <p>Nimm die Farbe deines QR-Codes. Daran wird am Ende erkannt, welche Antwort von dir war.</p>
+    <div class="msg err" id="pickErr"></div>
     <div class="colors" id="colors"></div>
   </section>
 
@@ -136,6 +138,10 @@
 <script>
   const $ = id => document.getElementById(id);
   let room = null, color = null, round = null, editing = false, timer = null;
+  // Kennung dieses Handys – damit jede Farbe nur auf einem Gerät läuft
+  const DEVICE = localStorage.getItem('nobody-geraet') || (() => {
+    const d = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, '');
+    localStorage.setItem('nobody-geraet', d); return d; })();
   const DRAFT = () => `nobody-antwort-${room}-${color}-${round}`;
 
   function showMsg(el, text) { el.textContent = text; el.style.display = 'block'; }
@@ -158,8 +164,10 @@
   // Stand vom Server holen und passende Ansicht zeigen
   async function refresh() {
     let s;
-    try { s = await rpc('nobody_player_state', { p_code: room, p_color: color }); }
-    catch { return; }                       // kurz kein Netz: einfach beim nächsten Mal
+    if (color === null) return;
+    try { s = await rpc('nobody_player_state', { p_code: room, p_color: color, p_device: DEVICE }); }
+    catch { return; }
+    if (s.seat_lost) { showPick(`${COLORS[color].name} wird jetzt auf einem anderen Handy gespielt. Wähle deine Farbe.`); return; }                       // kurz kein Netz: einfach beim nächsten Mal
     if (!s.exists) { clearInterval(timer); $('q').classList.add('hidden'); view('gone'); return; }
     $('qTxt').textContent = s.question || '';
     $('q').classList.toggle('hidden', !s.question);
@@ -236,7 +244,7 @@
   }
   async function sendTip(letter) {
     try {
-      await rpc('nobody_tip', { p_code: room, p_color: color, p_letter: letter });
+      await rpc('nobody_tip', { p_code: room, p_color: color, p_letter: letter, p_device: DEVICE });
       [...$('tipList').children].forEach(b => b.classList.toggle('sel', b.dataset.l === letter));
       $('tipInfo').textContent = `✓ Dein Tipp: ${letter} – du kannst noch ändern`;
     } catch (e) {
@@ -250,24 +258,44 @@
     if (code.length !== 4) { showMsg($('joinErr'), 'Der Code hat 4 Buchstaben.'); return; }
     $('go').disabled = true; $('joinErr').style.display = 'none';
     try {
-      if (!await rpc('nobody_room_exists', { p_code: code })) {
+      if (!(await rpc('nobody_room_info', { p_code: code, p_device: DEVICE })).exists) {
         only('join');
         showMsg($('joinErr'), 'Diesen Code gibt es nicht. Nochmal aufs iPad schauen.');
       } else {
         room = code;
-        if (Number.isInteger(c) && COLORS[c]) startPlaying(c);
-        else { history.replaceState(null, '', '?r=' + code); only('pick'); }
+        if (Number.isInteger(c) && COLORS[c]) pickColor(c);
+        else showPick();
       }
     } catch { only('join'); showMsg($('joinErr'), 'Keine Verbindung. Internet an?'); }
     $('go').disabled = false;
   }
 
-  COLORS.forEach((col, c) => {
-    const b = document.createElement('button');
-    b.textContent = col.name; b.style.background = col.hex; b.style.color = ON_COLOR(c);
-    b.onclick = () => startPlaying(c);
-    $('colors').appendChild(b);
-  });
+  async function showPick(msg) {
+    clearInterval(timer); color = null;
+    history.replaceState(null, '', '?r=' + room);
+    let info = { players: 12, taken: [] };
+    try { info = await rpc('nobody_room_info', { p_code: room, p_device: DEVICE }); } catch {}
+    if (info.exists === false) { only('join'); showMsg($('joinErr'), 'Dieses Spiel gibt es nicht mehr.'); return; }
+    $('colors').innerHTML = '';
+    COLORS.slice(0, info.players).forEach((col, c) => {
+      const b = document.createElement('button');
+      const taken = info.taken.includes(c);
+      b.textContent = col.name + (taken ? ' – vergeben' : '');
+      b.style.background = col.hex; b.style.color = ON_COLOR(c); b.disabled = taken;
+      b.onclick = () => pickColor(c);
+      $('colors').appendChild(b);
+    });
+    if (msg) showMsg($('pickErr'), msg); else $('pickErr').style.display = 'none';
+    only('pick');
+  }
+  async function pickColor(c) {
+    try { await rpc('nobody_join', { p_code: room, p_color: c, p_device: DEVICE }); startPlaying(c); }
+    catch (e) {
+      if (e.message === 'Farbe vergeben') showPick(`${COLORS[c].name} spielt schon auf einem anderen Handy. Nimm deine eigene Farbe – falls das dein altes Handy war: am iPad den ${COLORS[c].name}-Code antippen → „Farbe freigeben“.`);
+      else if (e.message === 'Farbe nicht im Spiel') showPick(`${COLORS[c].name} spielt in diesem Spiel nicht mit.`);
+      else showPick('Keine Verbindung. Nochmal antippen.');
+    }
+  }
 
   $('go').onclick = () => join($('code').value);
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') join($('code').value); });
@@ -279,11 +307,12 @@
     if (!text) { $('t').focus(); return; }
     $('send').disabled = true; $('err').style.display = 'none';
     try {
-      await rpc('nobody_send', { p_code: room, p_text: text, p_color: color });
+      await rpc('nobody_send', { p_code: room, p_text: text, p_color: color, p_device: DEVICE });
       sessionStorage.setItem(DRAFT(), text);
       editing = false; $('t').blur();
       await refresh();
     } catch (e) {
+      if (e.message === 'Farbe vergeben') { $('send').disabled = false; showPick(`${COLORS[color].name} wird auf einem anderen Handy gespielt. Wähle deine Farbe.`); return; }
       if (e.message === 'Runde läuft' || e.message === 'Du bist Chef') { editing = false; await refresh(); }
       else showMsg($('err'), e.message === 'Raum nicht gefunden'
         ? 'Das Spiel ist beendet. Neuen QR-Code vom iPad holen.'

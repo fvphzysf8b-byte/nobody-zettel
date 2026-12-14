@@ -334,7 +334,11 @@
   <div id="qrOne" class="hidden">
     <div class="name" id="oneName"></div>
     <div class="qr" id="oneQr"></div>
-    <button id="shareOne" style="background:rgba(0,0,0,.25);color:inherit">📤 Link teilen</button>
+    <div class="row" style="justify-content:center">
+      <button id="shareOne" style="background:rgba(0,0,0,.25);color:inherit">📤 Link teilen</button>
+      <button id="releaseOne" class="hidden" style="background:rgba(0,0,0,.25);color:inherit">🔓 Farbe freigeben</button>
+    </div>
+    <div id="oneInfo" style="font-size:17px;opacity:.85;text-align:center;max-width:560px"></div>
     <div style="font-size:18px;opacity:.85">Tippen zum Schließen</div>
   </div>
 
@@ -349,7 +353,7 @@
 
   let game = JSON.parse(localStorage.getItem(STORE) || 'null');
   // Server-Stand
-  let ready = [], tipped = [], locked = false, tipsOpen = false, chef = null, roundNo = null, scores = {}, scoredRound = 0;
+  let seats = [], ready = [], tipped = [], locked = false, tipsOpen = false, chef = null, roundNo = null, scores = {}, scoredRound = 0;
   // Runde auf diesem iPad: items = [{t, colors:[..], sol}], tips = [{c, l}], roundPts = {farbe: punkte}
   let items = [], tips = [], roundPts = {}, itemsRound = null;
   let phase = 'lobby', i = 0, shown = new Set(), timer = null, countdown = null;
@@ -407,6 +411,9 @@
     $('qrOne').style.background = COLORS[c].hex; $('qrOne').style.color = ON_COLOR(c);
     $('oneName').textContent = COLORS[c].name;
     $('oneQr').innerHTML = qrSvg(playerUrl(game.code, c));
+    const busy = seats.includes(c);
+    $('releaseOne').classList.toggle('hidden', !busy);
+    $('oneInfo').textContent = busy ? 'Diese Farbe ist schon auf einem Handy. Neues Handy? Erst „Farbe freigeben“, dann scannen.' : '';
     unhide('qrOne');
   }
   $('qrOne').onclick = () => hide('qrOne');
@@ -422,13 +429,26 @@
   }
   $('shareAll').onclick = () => shareLink(playerUrl(game.code),
     `Mach mit bei Nobody-Zettel! Link öffnen, Code ${game.code} ist schon drin – dann deine Farbe wählen.`);
+  $('releaseOne').onclick = async e => {
+    e.stopPropagation();
+    try {
+      await rpc('nobody_release_seat', { p_code: game.code, p_key: game.key, p_color: oneColor });
+      seats = seats.filter(x => x !== oneColor); showOne(oneColor);
+      $('oneInfo').textContent = 'Freigegeben – jetzt mit dem neuen Handy scannen.';
+    } catch { alert('Hat nicht geklappt. Internet an?'); }
+  };
   $('shareOne').onclick = e => {
     e.stopPropagation();
     shareLink(playerUrl(game.code, oneColor), `Nobody-Zettel: Du bist ${COLORS[oneColor].name}. Einfach den Link öffnen.`);
   };
   function openQr() { unhide('overlay'); renderQr(); }
-  $('minus').onclick = () => { game.players = Math.max(2, game.players - 1); saveGame(); renderQr(); };
-  $('plus').onclick = () => { game.players = Math.min(COLORS.length, game.players + 1); saveGame(); renderQr(); };
+  let playersTimer = null;
+  function syncPlayers() {
+    clearTimeout(playersTimer);
+    playersTimer = setTimeout(() => rpc('nobody_set_players', { p_code: game.code, p_key: game.key, p_players: game.players }).catch(() => {}), 400);
+  }
+  $('minus').onclick = () => { game.players = Math.max(2, game.players - 1); saveGame(); renderQr(); syncPlayers(); };
+  $('plus').onclick = () => { game.players = Math.min(COLORS.length, game.players + 1); saveGame(); renderQr(); syncPlayers(); };
 
   // ===================== Chef =====================
   // Spieler dieser Runde = alle Farben außer dem Chef (plus Farben, die trotzdem abgegeben haben)
@@ -534,7 +554,8 @@
       const s = await rpc('nobody_status', { p_code: game.code, p_key: game.key });
       $('lobbyErr').textContent = '';
       const chefChanged = s.chef !== chef || s.round !== roundNo;
-      ready = s.ready; tipped = s.tipped; locked = s.locked; tipsOpen = s.tips_open;
+      ready = s.ready; tipped = s.tipped; seats = s.seats || [];
+      if (s.players && s.players !== game.players) syncPlayers();   // Spielerzahl an den Server angleichen locked = s.locked; tipsOpen = s.tips_open;
       chef = s.chef; roundNo = s.round; scores = s.scores || {}; scoredRound = s.scored_round;
       renderStatus();
       if (chefChanged || phase === 'lobby') renderChef();
@@ -880,6 +901,7 @@
       saveGame(); localStorage.removeItem(LAST);
       items = []; tips = []; roundPts = {}; itemsRound = null; ready = []; tipped = []; locked = false; scores = {}; scoredRound = 0;
       await rpc('nobody_set_chef', { p_code: r.code, p_key: r.key, p_chef: 0 });
+      await rpc('nobody_set_players', { p_code: r.code, p_key: r.key, p_players: 6 });
       chef = 0;
       enterGame(true);
     } catch { $('startErr').textContent = 'Keine Verbindung. Internet an?'; }
