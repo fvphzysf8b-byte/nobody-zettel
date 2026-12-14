@@ -63,3 +63,14 @@ Alternativ „Sofort nach jeder Antwort“ aufdecken: direkt „Wer war's?“ na
   Mischen, Status und Löschen nur mit dem geheimen Leiter-Schlüssel, der im iPad-Browser gespeichert ist.
   Eine Antwort pro Farbe und Runde; nach dem Mischen gesperrt. Räume werden nach 24 Stunden gelöscht.
 - `lokal/` – ältere Offline-Variante ohne Internet (`python3 lokal/server.py`, ohne Farben/Vorlesen).
+
+## Farben und Handys
+- Am Handy erscheinen nur so viele Farben, wie am iPad Spieler eingestellt sind.
+- Jede Farbe gehört genau einem Handy. Belegte Farben sind gesperrt, ein falsch gescannter Code führt zur Farbauswahl.
+- Handy gewechselt? Am iPad unter QR den Code der Farbe groß antippen → „🔓 Farbe freigeben“, dann neu scannen.
+  Nach 15 Minuten ohne Lebenszeichen wird eine Farbe auch von selbst frei.
+
+## Vorlesen
+- Nach dem Mischen werden alle Antworten automatisch nacheinander vorgelesen („Automatisch vorlesen“).
+- „⏮ Von vorne“ liest alle Antworten nochmal ab A, „■ Stopp“ beendet.
+- Drei Stimmen (Erzählerin, Erzähler, Showmaster) – je nachdem, welche Stimmen das Gerät dem Browser gibt.

@@ -2,6 +2,7 @@
 -- Die Tabellen sind über die API NICHT erreichbar (Schema nicht freigegeben,
 -- keine Rechte für anon/authenticated). Zugriff nur über die nobody_*-Funktionen.
 -- Gesamtstand; eingespielt als Migrationen nobody_zettel_init, _farben, _runden_status, _frage, _chef, _tipps_punkte.
+-- NACHTRAG: danach migration_plaetze.sql einspielen (Spielerzahl, eine Farbe pro Handy).
 
 create schema if not exists nobody;
 revoke all on schema nobody from public, anon, authenticated;
