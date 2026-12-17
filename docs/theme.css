@@ -14,7 +14,7 @@ body {
   background-color: #111221;
   background-image:
     linear-gradient(180deg, rgba(13, 14, 27, .32), rgba(13, 14, 27, .58)),
-    url("https://gcdn.picsart.com/pipeline-output/83695d42-cd6d-4f15-bbd1-e59e3608a78e.png");
+    url("./game-table.webp");
   background-position: center;
   background-size: cover;
   background-attachment: fixed;
