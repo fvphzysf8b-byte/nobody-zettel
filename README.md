@@ -58,7 +58,7 @@ Alternativ „Sofort nach jeder Antwort“ aufdecken: direkt „Wer war's?“ na
 
 ## Aufbau
 
-- `docs/` – die Webseite (GitHub Pages, reines HTML/JS)
+- `docs/` – die Webseite (GitHub Pages, reines HTML/JS); `theme.css` enthält das gemeinsame Spieltisch-Design
 - `supabase/schema.sql` – Datenbank: eigenes Schema `nobody`, nur über `nobody_*`-Funktionen erreichbar.
   Mischen, Status und Löschen nur mit dem geheimen Leiter-Schlüssel, der im iPad-Browser gespeichert ist.
   Eine Antwort pro Farbe und Runde; nach dem Mischen gesperrt. Räume werden nach 24 Stunden gelöscht.
